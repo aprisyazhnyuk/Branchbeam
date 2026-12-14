@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Branchbeam</title>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#fff" stroke="#dce3e7"/>
+  <defs>
+    <path id="b" fill-rule="evenodd" d="M9 6h8.2c4.1 0 6.3 1.9 6.3 5 0 1.8-.9 3.3-2.5 4.2 2.1.8 3.1 2.6 3.1 4.9 0 3.5-2.6 5.9-7 5.9H9V6Zm4.4 4v4h3.2c1.6 0 2.5-.7 2.5-2s-.9-2-2.5-2h-3.2Zm0 7.8v4.1H17c1.8 0 2.7-.7 2.7-2.1 0-1.3-.9-2-2.7-2h-3.6Z"/>
+  </defs>
+  <use href="#b" x="-1.4" fill="#ed6076"/>
+  <use href="#b" x="1.4" fill="#52c8dc"/>
+  <use href="#b" fill="#111922"/>
+</svg>

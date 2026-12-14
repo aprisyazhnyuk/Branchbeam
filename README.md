@@ -1,2 +1,35 @@
 # Branchbeam
-Browser-based data lineage and change impact reviews for SQL and analytics.
+
+Branchbeam is a browser-based editor for data lineage and change impact reviews. Import T-SQL, map the reports and business logic that depend on it, and export a review someone else can open in a browser.
+
+[Open the pilot](https://aprisyazhnyuk.github.io/Branchbeam/) · [Report a bug or suggest a feature](https://github.com/aprisyazhnyuk/Branchbeam/issues/new) · [Contribute](CONTRIBUTING.md)
+
+## Try the pilot
+
+- **Load Echo Base example** walks through a fictional evacuation report. Trace the report back to its measure, business rule, and source tables. Then record a proposed rule change and export its impact review.
+- **New project** starts with a measure, report, business rule, dataset, or T-SQL import. Import supports SQL Server table and view definitions and supported `INSERT … SELECT` mappings.
+- **Save project** downloads an editable JSON file. To restore it from the welcome screen, choose **New project** → **Open saved project**. The walkthrough runs in a separate session from your autosaved work.
+
+SQL analysis runs in the browser through the bundled WebAssembly runtime. Branchbeam does not send SQL or project data to a server. The scope of an impact review depends on the SQL and dependencies you add. The exported review contains the relevant graph and evidence notes, so review those notes before sharing it.
+
+## Build locally
+
+Use Python 3.10 or later. The repository includes the pinned runtime and parser needed to build the editor.
+
+```sh
+python3 scripts/build.py
+```
+
+Open `outputs/Branchbeam.html` in Chrome. The standalone build works offline. To run the browser tests with Node.js and Chrome installed:
+
+```sh
+node --test tests/line-up.test.mjs
+```
+
+Set `CHROME_BIN` if Chrome is installed at a different path. For a Pages release, run `python3 scripts/build.py docs/index.html` and commit the result. GitHub Pages publishes `main` from `/docs`.
+
+## License and credit
+
+Branchbeam’s project-owned code, documentation, examples, and artwork are source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Its terms permit noncommercial use, modification, and redistribution. Commercial licensing requires separate permission. Contact [Anton Prisiazhniuk](https://github.com/aprisyazhnyuk) to discuss it.
+
+Branchbeam builds on [SQL Atlas by Anton Prisiazhniuk](https://github.com/aprisyazhnyuk/sql-atlas). See [NOTICE](NOTICE) for the required attribution and the terms for earlier releases and bundled dependencies. The Echo Base exercise is an independent, fictional example with synthetic SQL and original icons. Branchbeam is unaffiliated with Lucasfilm or Disney.

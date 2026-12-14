@@ -1,0 +1,5 @@
+/outputs/
+/data/
+*.lineage.json
+__pycache__/
+.DS_Store

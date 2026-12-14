@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Anton Prisiazhniuk">
+  <title>Branchbeam</title>
+  <!-- ATLAS_FAVICON -->
+  <!-- ATLAS_STYLES -->
+</head>
+<body class="editor landing">
+  <header class="topbar">
+    <div class="project-bar">
+      <span class="brand">Branchbeam</span>
+      <details id="project-menu" class="menu">
+        <summary><span id="project-name">Untitled project</span></summary>
+        <div class="menu-items">
+          <button type="button" id="new-project" disabled>New project</button>
+          <button type="button" id="rename-project" disabled>Rename project</button>
+          <button type="button" id="open-project" disabled>Open project</button>
+          <button type="button" id="save-project" disabled>Save project</button>
+          <button type="button" id="about-button" disabled>About Branchbeam</button>
+        </div>
+      </details>
+    </div>
+    <div class="actions">
+      <span id="save-status" class="muted small" role="status">Opening editor…</span>
+      <button type="button" class="icon-button" id="import-button" title="Import T-SQL" aria-label="Import T-SQL" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 13v7h16v-7"/></svg>
+      </button>
+      <button type="button" id="preview-button" class="primary" hidden disabled>Export review</button>
+      <input id="project-file" type="file" accept=".json" hidden>
+    </div>
+  </header>
+  <main id="workspace" aria-label="Lineage workspace">
+    <div id="author-graph" tabindex="0" aria-label="Lineage canvas. Drag blank space to pan or use the arrow keys."></div>
+    <div class="canvas-tools" aria-label="Edit the graph">
+      <button type="button" class="icon-button" id="add-object" aria-label="Add object" title="Add object" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+      </button>
+      <button type="button" class="icon-button" id="add-link" aria-label="Add link" title="Add link" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-3 1-1a4 4 0 0 1 6 6l-2 2m-1 5-1 1a4 4 0 0 1-6-6l2-2"/></svg>
+      </button>
+    </div>
+    <div class="map-legend" aria-label="Dependency types">
+      <span><i class="sql"></i>From SQL</span>
+      <span><i class="manual"></i>Analyst link</span>
+      <span><i class="gap"></i>Unresolved</span>
+    </div>
+    <div id="trace-status" class="trace-status" hidden>
+      <button type="button" id="inspect-trace"></button>
+      <span id="impact-summary" class="muted small" role="status"></span>
+      <button type="button" class="icon-button" id="clear-trace" aria-label="Clear impact trace" title="Clear impact trace">×</button>
+    </div>
+    <section id="empty-graph" class="empty" aria-labelledby="welcome-title">
+      <h1 id="welcome-title">Start a lineage map</h1>
+      <p>Import T-SQL or add an object to begin</p>
+      <div class="actions">
+        <button type="button" id="start-project" class="primary" disabled>New project</button>
+        <button type="button" id="load-example" disabled>Load Echo Base example</button>
+      </div>
+    </section>
+    <p id="message" class="notice" role="status" hidden></p>
+    <aside id="object-detail" class="inspector" aria-label="Inspection details" hidden>
+      <button type="button" class="icon-button inspector-close" id="close-inspector" aria-label="Close details" title="Close details">×</button>
+      <div id="inspector-content"></div>
+    </aside>
+    <div class="zoom-bar" aria-label="Map zoom">
+      <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+      <details id="zoom-menu" class="menu">
+        <summary aria-label="Zoom and fit"><span id="zoom-percent">100%</span></summary>
+        <div class="menu-items">
+          <button type="button" id="fit-all">Fit all</button>
+          <button type="button" id="zoom-reset">Reset to 100%</button>
+        </div>
+      </details>
+      <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+    </div>
+  </main>
+  <aside id="example-guide" class="example-guide" aria-label="Echo Base walkthrough" hidden>
+    <div class="guide-copy" aria-live="polite">
+      <p id="guide-progress" class="muted small"></p>
+      <h2 id="guide-title"></h2>
+      <p id="guide-instruction"></p>
+    </div>
+    <div class="actions">
+      <button type="button" id="guide-preview" hidden>Preview review</button>
+      <button type="button" id="guide-next" class="primary"></button>
+    </div>
+  </aside>
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <h2 id="about-title">About Branchbeam</h2>
+    <p>Built on <a href="https://github.com/aprisyazhnyuk/sql-atlas">SQL Atlas by Anton Prisiazhniuk</a>.</p>
+    <p><a href="https://github.com/aprisyazhnyuk/Branchbeam">Source and contributions</a></p>
+    <p class="muted small">The Echo Base walkthrough is an independent fictional example. Branchbeam is unaffiliated with Lucasfilm or Disney.</p>
+    <details><summary>License and notices</summary><pre id="project-license"><!-- ATLAS_LICENSE --></pre><pre><!-- ATLAS_NOTICES --></pre></details>
+    <div class="actions"><button type="button" data-close>Close</button></div>
+  </dialog>
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <h2 id="rename-title">Rename project</h2>
+      <label>Name <input id="rename-name" required maxlength="120" autofocus></label>
+      <p class="error" role="alert" hidden></p>
+      <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save name</button></div>
+    </form>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form">
+      <h2 id="import-title">Import T-SQL</h2>
+      <label>SQL files <input id="sql-files" type="file" accept=".sql,.txt" multiple></label>
+      <label>Or paste T-SQL <textarea id="sql-text" rows="7" spellcheck="false"></textarea></label>
+      <label>Default database <input id="sql-database" value="FINANCE" required></label>
+      <p class="muted small">Import table and view definitions or supported INSERT…SELECT mappings.</p>
+      <p class="error" role="alert" hidden></p>
+      <div class="actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Import</button></div>
+    </form>
+  </dialog>
+  <dialog id="type-dialog" aria-labelledby="type-title">
+    <h2 id="type-title" tabindex="-1" autofocus>Choose an object type</h2>
+    <div class="type-options">
+      <button type="button" data-kind="measure">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>Measure
+      </button>
+      <button type="button" data-kind="report">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zm9 0v5h5M8 12h8m-8 4h8"/></svg>Report
+      </button>
+      <button type="button" data-kind="rule">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 9-9 9-9-9zm-3 9 2 2 4-4"/></svg>Business rule
+      </button>
+      <button type="button" data-kind="dataset">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12a7 3 0 0 0 14 0V6M5 12a7 3 0 0 0 14 0"/></svg>Dataset
+      </button>
+    </div>
+    <div class="actions picker-actions">
+      <div class="actions">
+        <button type="button" id="picker-import">Import T-SQL</button>
+        <button type="button" id="picker-open">Open saved project</button>
+      </div>
+      <button type="button" data-close>Cancel</button>
+    </div>
+  </dialog>
+  <dialog id="object-dialog" aria-labelledby="object-title">
+    <form id="object-form">
+      <h2 id="object-title">Add object</h2>
+      <label>Name <input id="object-name" required maxlength="120" autofocus></label>
+      <label id="edit-kind" hidden>Type <select id="object-kind"><option value="measure">Measure</option><option value="report">Report</option><option value="rule">Business rule</option><option value="dataset">Dataset</option></select></label>
+      <label id="edit-description" hidden>Description <textarea id="object-description" rows="2" maxlength="1000"></textarea></label>
+      <p class="error" role="alert" hidden></p>
+      <div class="actions"><button type="button" id="back-to-types">Back</button><button type="button" data-close>Cancel</button><button type="submit" id="save-object" class="primary">Add to map</button></div>
+    </form>
+  </dialog>
+  <dialog id="link-dialog" aria-labelledby="link-title">
+    <form id="link-form">
+      <h2 id="link-title">Add link</h2>
+      <label>Source <select id="link-source" required></select></label>
+      <label>Dependent object <select id="link-target" required></select></label>
+      <label>Evidence <textarea id="link-evidence" rows="3" maxlength="1000" required placeholder="Explain how the dependent object uses this source."></textarea></label>
+      <p class="error" role="alert" hidden></p>
+      <div class="actions"><button type="button" id="remove-link" hidden>Remove link</button><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save link</button></div>
+    </form>
+  </dialog>
+  <dialog id="preview-dialog" class="preview" aria-label="Preview review">
+    <div id="preview-content"></div>
+    <p class="muted small">The export includes the visible graph and evidence notes. Imported SQL stays in the editable project.</p>
+    <div class="actions"><button type="button" data-close>Back to editor</button><button type="button" id="export-review" class="primary">Download HTML</button></div>
+  </dialog>
+  <!-- ATLAS_EXAMPLE -->
+  <!-- ATLAS_PAYLOADS -->
+  <!-- ATLAS_OFFLINE -->
+  <!-- ATLAS_REVIEW -->
+  <!-- ATLAS_CANVAS -->
+  <!-- ATLAS_GUIDE -->
+  <!-- ATLAS_APP -->
+</body>
+</html>

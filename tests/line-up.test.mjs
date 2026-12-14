@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { click, openLocalPage, setFiles, waitFor, withChrome } from './offline-browser.mjs';
+
+const editor = pathToFileURL(resolve(process.env.LINE_UP_HTML || 'outputs/Branchbeam.html'));
+const fixture = new URL('../examples/echo-base.sql', import.meta.url);
+const report = 'Echo Base Evacuation Board';
+const unrelated = 'Hangar Inventory';
+const change = 'Require fuel and passenger boarding checks before counting a transport.';
+const viewId = 'echobase.dbo.departurechecks';
+
+async function openEditor(send, directory) {
+  const opened = await openLocalPage(send, directory, editor);
+  await waitFor(() => opened.evaluate("document.getElementById('start-project')?.disabled === false"), 'the Branchbeam editor');
+  return opened;
+}
+
+async function submit(evaluate, id, fields) {
+  await evaluate('(() => { for (const [id, value] of Object.entries(' + JSON.stringify(fields) +
+    ')) document.getElementById(id).value = value;' +
+    'document.getElementById(' + JSON.stringify(id) + ').requestSubmit(); })()');
+}
+
+async function closed(evaluate, id) {
+  await waitFor(() => evaluate('(() => { const dialog = document.getElementById(' +
+    JSON.stringify(id) + '); const error = dialog.querySelector(".error:not([hidden])");' +
+    'if (error) throw new Error(error.textContent); return !dialog.open; })()'), id + ' to close');
+}
+
+async function downloaded(filename) {
+  return waitFor(async () => {
+    try {
+      return await readFile(filename, 'utf8');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    }
+  }, filename + ' to download');
+}
+
+async function addObject(evaluate, label, kind, description = '') {
+  await click(evaluate, 'add-object');
+  await chooseType(evaluate, kind);
+  await submit(evaluate, 'object-form', { 'object-name': label });
+  await closed(evaluate, 'object-dialog');
+  if (description) {
+    await evaluate("Array.from(document.querySelectorAll('#inspector-content button')).find(button => button.textContent === 'Edit object').click()");
+    await submit(evaluate, 'object-form', { 'object-description': description });
+    await closed(evaluate, 'object-dialog');
+  }
+  return evaluate('Array.from(document.querySelectorAll("[data-object-id]"))' +
+    '.find(card => card.title === ' + JSON.stringify(label) + ').dataset.objectId');
+}
+
+async function chooseType(evaluate, kind) {
+  await evaluate(`document.querySelector('#type-dialog [data-kind="${kind}"]').click()`);
+  assert.equal(await evaluate('document.activeElement.id'), 'object-name');
+}
+
+const closePicker = evaluate => evaluate("document.querySelector('#type-dialog [data-close]').click()");
+
+async function addLink(evaluate, source, target, evidence) {
+  await click(evaluate, 'add-link');
+  await submit(evaluate, 'link-form', { 'link-source': source, 'link-target': target, 'link-evidence': evidence });
+  await closed(evaluate, 'link-dialog');
+}
+
+test('Branchbeam reopens the editable review and exports only the focused Echo Base lineage offline', () =>
+  withChrome(async (send, directory) => {
+    const { evaluate } = await openEditor(send, directory);
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#project-menu, #save-status, #import-button, .canvas-tools'), node => node.getClientRects().length)"), [0, 0, 0, 0]);
+    await click(evaluate, 'start-project');
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#type-dialog [data-kind]'), button => button.textContent.trim())"), ['Measure', 'Report', 'Business rule', 'Dataset']);
+    await chooseType(evaluate, 'dataset');
+    assert.equal(await evaluate("document.getElementById('edit-description').hidden"), true);
+    await click(evaluate, 'back-to-types');
+    await closePicker(evaluate);
+    assert.equal(await evaluate("document.querySelector('dialog[open]')"), null);
+    assert.equal(await evaluate("document.getElementById('empty-graph').hidden"), false);
+    await click(evaluate, 'start-project');
+    await click(evaluate, 'picker-import');
+    const sql = await readFile(fixture, 'utf8');
+    await submit(evaluate, 'import-form', { 'sql-text': sql });
+    await closed(evaluate, 'import-dialog');
+    assert.ok(await evaluate("document.getElementById('author-graph').textContent.includes('BoardingLog')"));
+
+    const privateDescription = 'Internal note from the editable project';
+    const ruleId = await addObject(evaluate, 'Departure eligibility', 'rule', privateDescription);
+    const measureId = await addObject(evaluate, 'Transports ready to depart', 'measure');
+    const reportId = await addObject(evaluate, report, 'report');
+    const unrelatedId = await addObject(evaluate, unrelated, 'report');
+    const datasetId = await addObject(evaluate, 'Launch schedule extract', 'dataset');
+    await click(evaluate, 'rename-project');
+    await submit(evaluate, 'rename-form', { 'rename-name': 'Evacuation analysis' });
+    await closed(evaluate, 'rename-dialog');
+    const note = 'DepartureChecks supplies both flags. Literal marker </script> stays plain text.';
+    await addLink(evaluate, viewId, ruleId, note);
+    await addLink(evaluate, ruleId, measureId, 'The measure counts transports that pass the rule.');
+    await addLink(evaluate, measureId, reportId, 'The readiness card displays the measure.');
+    await addLink(evaluate, viewId, unrelatedId, 'Hangar Inventory lists the transports in DepartureChecks.');
+    await evaluate('Array.from(document.querySelectorAll("[data-object-id]")).find(card => card.dataset.objectId === ' +
+      JSON.stringify(ruleId) + ').click()');
+    assert.equal(await evaluate("document.getElementById('preview-button').hidden"), true);
+    await evaluate('Array.from(document.querySelectorAll("#object-detail button")).find(button => button.textContent === "Trace impact").click()');
+    await waitFor(() => evaluate("document.getElementById('change-summary') !== null"), 'the proposed change editor');
+    await evaluate('(() => { const field = document.getElementById("change-summary"); field.value = ' +
+      JSON.stringify(change) + '; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
+    await click(evaluate, 'save-project');
+    const filename = join(directory, 'Branchbeam.lineage.json');
+    const saved = JSON.parse(await downloaded(filename));
+    assert.equal(saved.line_up.links[0].evidence, note);
+    assert.equal(saved.line_up.changedId, ruleId);
+    assert.equal(saved.line_up.summary, change);
+    assert.equal(saved.line_up.nodes.find(node => node.id === ruleId).description, privateDescription);
+    assert.equal(saved.line_up.nodes.find(node => node.id === datasetId).kind, 'dataset');
+    assert.equal(saved.name, 'Evacuation analysis');
+    assert.ok(saved.definitions.some(item => item.sql.includes('create view')));
+
+    const reopened = await openEditor(send, directory);
+    await click(reopened.evaluate, 'start-project');
+    assert.equal(await reopened.evaluate("document.getElementById('picker-open').textContent"), 'Open saved project');
+    await closePicker(reopened.evaluate);
+    await setFiles(reopened.page, '#project-file', [filename]);
+    await waitFor(() => reopened.evaluate('document.querySelector(".card.changed")?.dataset.objectId === ' +
+      JSON.stringify(ruleId) + ' && !document.getElementById("preview-button").disabled'), 'the saved Branchbeam review');
+    await click(reopened.evaluate, 'inspect-trace');
+    assert.equal(await reopened.evaluate("document.getElementById('change-summary').value"), change);
+    assert.equal(await reopened.evaluate("document.getElementById('impact-summary').textContent"), '1 report to review');
+    await click(reopened.evaluate, 'preview-button');
+    await waitFor(() => reopened.evaluate("document.getElementById('preview-dialog').open"), 'the review preview');
+    await click(reopened.evaluate, 'export-review');
+    const exported = join(directory, 'Branchbeam-review.html');
+    const html = await downloaded(exported);
+    assert.ok(!html.includes(unrelated));
+    assert.ok(!html.includes(privateDescription));
+    assert.ok(!html.includes('create view dbo.DepartureChecks'));
+    assert.ok(!html.includes('atlas-runtime-wasm'));
+    assert.ok(html.includes('Anton Prisiazhniuk'));
+
+    const reader = await openLocalPage(send, directory, pathToFileURL(exported));
+    assert.deepEqual(await reader.evaluate("Array.from(document.querySelectorAll('.report-list li'), node => node.textContent)"), [report]);
+    assert.match(await reader.evaluate("document.querySelector('.gap-notice').textContent"), /BoardingLog/);
+    assert.equal(await reader.evaluate("document.querySelectorAll('#review-content input, #review-content button').length"), 0);
+    assert.ok(await reader.evaluate("document.querySelector('.origin.sql') !== null && document.querySelector('.origin.gap') !== null"));
+    assert.ok(await reader.evaluate("Array.from(document.querySelectorAll('.evidence p')).some(node => node.textContent === " +
+      JSON.stringify(note) + ')'));
+    assert.deepEqual(await reader.evaluate("performance.getEntriesByType('resource').map(entry => entry.name)"), []);
+  }));
+
+test('a new project starts with the named object and restores it on reload', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await click(evaluate, 'start-project');
+  await chooseType(evaluate, 'report');
+  assert.equal(await evaluate("document.getElementById('object-title').textContent"), 'Add report');
+  await submit(evaluate, 'object-form', { 'object-name': 'Monthly operating review' });
+  await closed(evaluate, 'object-dialog');
+  assert.equal(await evaluate("document.querySelector('.card[aria-pressed=true]').title"), 'Monthly operating review');
+  assert.equal(await evaluate("document.getElementById('project-name').textContent"), 'Untitled project');
+  await page('Page.reload');
+  await waitFor(() => evaluate("document.querySelector('.card')?.title === 'Monthly operating review'"), 'the autosaved report');
+}));
+
+test('the full-screen Echo Base canvas keeps layout, inspection and impact independent', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  assert.equal(await evaluate("document.querySelector('#empty-graph p').textContent"), 'Import T-SQL or add an object to begin');
+  await click(evaluate, 'load-example');
+  await waitFor(() => evaluate("(() => { const message = document.getElementById('message');" +
+    "if (message.classList.contains('error')) throw new Error(message.textContent);" +
+    "return !document.getElementById('example-guide').hidden && !document.getElementById('guide-next').disabled; })()"), 'the Echo Base sample');
+  const positions = 'Array.from(document.querySelectorAll("[data-object-id]"), card => [card.title, card.style.left, card.style.top])';
+  assert.deepEqual((await evaluate(positions)).map(([label]) => label), [report]);
+  for (const count of [2, 3, 4]) {
+    await click(evaluate, 'guide-next');
+    assert.equal((await evaluate(positions)).length, count);
+  }
+  await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 820, deviceScaleFactor: 1, mobile: false });
+  await click(evaluate, 'guide-next');
+  assert.equal((await evaluate(positions)).length, 7);
+  assert.ok(await evaluate("parseFloat(document.getElementById('zoom-percent').textContent) > 65"));
+  assert.equal(await evaluate("document.querySelectorAll('.object-pictogram').length"), 3);
+  assert.equal(await evaluate("document.querySelectorAll('.kind-missing').length"), 0);
+  await evaluate("Array.from(document.querySelectorAll('[data-link-index]')).find(edge => edge.getAttribute('aria-label').includes('FuelChecks')).dispatchEvent(new MouseEvent('click'))");
+  assert.match(await evaluate("document.getElementById('inspector-content').textContent"), /supplies fueled/);
+  await page('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click(evaluate, 'guide-next');
+  assert.equal(await evaluate("document.getElementById('guide-next').disabled"), true);
+  await evaluate("Array.from(document.querySelectorAll('#inspector-content button')).find(button => button.textContent === 'Trace impact').click()");
+  await waitFor(() => evaluate("document.getElementById('change-summary') !== null"), 'the proposed change editor');
+  await evaluate('(() => { const field = document.getElementById("change-summary"); field.value = ' +
+    JSON.stringify(change) + '; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
+  assert.equal(await evaluate("document.querySelector('.card.subdued').title"), unrelated);
+  await click(evaluate, 'guide-next');
+  await click(evaluate, 'guide-preview');
+  await waitFor(() => evaluate("document.getElementById('preview-dialog').open"), 'the guided review preview');
+  await click(evaluate, 'export-review');
+  assert.match(await downloaded(join(directory, 'Branchbeam-review.html')), /Echo Base Evacuation Board/);
+  await evaluate("document.querySelector('#preview-dialog [data-close]').click()");
+  await click(evaluate, 'guide-next');
+  assert.equal(await evaluate("document.getElementById('example-guide').hidden"), true);
+  const initial = await evaluate(positions);
+  const rank = name => parseInt(initial.find(([label]) => label.includes(name))[1]);
+  assert.ok(rank('TransportStatus') < rank('DepartureChecks'));
+  assert.ok(rank('DepartureChecks') < rank('Departure eligibility'));
+  assert.equal(rank('Departure eligibility'), rank('Hangar Inventory'));
+  assert.ok(rank('Departure eligibility') < rank(report));
+  const viewport = await evaluate("document.getElementById('author-graph').getBoundingClientRect().height");
+  assert.ok(viewport > 800);
+  const transform = "document.querySelector('.graph-world').style.transform";
+  const before = await evaluate(transform);
+  await click(evaluate, 'zoom-in');
+  assert.notEqual(await evaluate(transform), before);
+  assert.deepEqual(await evaluate(positions), initial);
+  const afterZoom = await evaluate(transform);
+  await page('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', buttons: 1, x: 200, y: 150, clickCount: 1 });
+  await page('Input.dispatchMouseEvent', { type: 'mouseMoved', button: 'left', buttons: 1, x: 260, y: 190 });
+  await page('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', x: 260, y: 190, clickCount: 1 });
+  assert.notEqual(await evaluate(transform), afterZoom);
+  await evaluate("document.querySelector('#zoom-menu summary').click()");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#zoom-menu .menu-items button'), button => button.textContent)"),
+    ['Fit all', 'Reset to 100%']);
+  await click(evaluate, 'fit-all');
+  assert.equal(await evaluate(transform), before);
+  await evaluate("Array.from(document.querySelectorAll('[data-link-index]')).find(edge => edge.getAttribute('aria-label').includes('Transports ready to depart → Echo Base Evacuation Board')).dispatchEvent(new MouseEvent('click'))");
+  assert.match(await evaluate("document.getElementById('inspector-content').textContent"), /displays this measure/);
+  assert.equal(await evaluate("document.querySelector('.card.changed').title"), 'Departure eligibility');
+  assert.deepEqual(await evaluate(positions), initial);
+  await click(evaluate, 'close-inspector');
+  assert.equal(await evaluate("document.getElementById('object-detail').hidden"), true);
+  await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 820, deviceScaleFactor: 1, mobile: false });
+  await click(evaluate, 'inspect-trace');
+  assert.ok(await evaluate("(() => { const control = document.querySelector('#zoom-menu summary');" +
+    "const bounds = control.getBoundingClientRect();" +
+    "return control.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)); })()"));
+  await click(evaluate, 'preview-button');
+  await waitFor(() => evaluate("document.getElementById('preview-dialog').open"), 'the sample preview');
+  assert.equal(await evaluate("document.querySelector('#preview-content .report-list li').textContent"), report);
+  await page('Page.reload');
+  await waitFor(() => evaluate("document.getElementById('start-project')?.disabled === false"), 'the start screen');
+  assert.equal(await evaluate("document.getElementById('empty-graph').hidden"), false);
+  assert.equal((await evaluate(positions)).length, 0);
+}));

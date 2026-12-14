@@ -1,0 +1,16 @@
+Branchbeam
+
+Required Notice: Copyright (c) 2026 Anton Prisiazhniuk (https://github.com/aprisyazhnyuk)
+
+Licensor: Anton Prisiazhniuk.
+This Branchbeam release offers the project-owned material under the PolyForm
+Noncommercial License 1.0.0. See LICENSE or https://polyformproject.org/licenses/noncommercial/1.0.0.
+
+Branchbeam builds on SQL Atlas by Anton Prisiazhniuk.
+https://github.com/aprisyazhnyuk/sql-atlas
+LICENSE-SQL-ATLAS.txt preserves the notice and license for earlier SQL Atlas
+distributions. Rights granted under earlier distributions continue under their
+original terms.
+
+Bundled third-party components retain their own licenses. See
+vendor/THIRD_PARTY_NOTICES.txt for the component notices and source links.
