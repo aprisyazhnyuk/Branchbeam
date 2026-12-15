@@ -13,8 +13,7 @@
     let inspection = null, editingNode = null, editingLink = null, preview = null;
     let guideIndex = null, examplePreviewed = false;
     let current = { nodes: [], links: [] }, layout, scene, graphKey, scope;
-    const canvas = window.setupLineUpCanvas(() => selectObject(null), positionInspector);
-    new ResizeObserver(positionInspector).observe($('object-detail'));
+    const canvas = window.setupLineUpCanvas(() => selectObject(null));
     let busy = false, ready = false;
 
     function loadReview(review) {
@@ -87,7 +86,7 @@
         $('load-example').disabled = disabled;
         $('preview-button').hidden = !scope || guided;
         $('preview-button').disabled = disabled || !state.summary.trim();
-        $('preview-button').title = state.summary.trim() ? '' : 'Enter a proposed change to export this review';
+        $('preview-button').title = state.summary.trim() ? '' : 'Enter a proposed change to preview this review';
         $('clear-trace').disabled = disabled;
         $('guide-preview').disabled = disabled || !scope || !state.summary.trim();
         $('guide-next').disabled = disabled ||
@@ -139,16 +138,6 @@
         return button;
     }
 
-    function positionInspector() {
-        const panel = $('object-detail');
-        if (!inspection || panel.hidden) return;
-        const anchor = inspection.type === 'node'
-            ? scene.cards.get(inspection.id)?.getBoundingClientRect()
-            : inspection.point ? canvas.anchorRect(inspection.point)
-                : scene.edges.get(current.links.findIndex(item => linkKey(item) === inspection.id))?.path.getBoundingClientRect();
-        canvas.placeInspector(panel, anchor);
-    }
-
     function markGraph() {
         if (!scene) return;
         const visible = scope && new Set(scope.nodes.map(node => node.id));
@@ -158,10 +147,10 @@
             card.classList.toggle('changed', scope?.changedId === id);
             card.classList.toggle('subdued', Boolean(visible && !visible.has(id)));
         }
-        for (const [index, { group, path }] of scene.edges) {
+        for (const [index, { group }] of scene.edges) {
             const link = current.links[index];
             group.setAttribute('aria-pressed', String(inspection?.type === 'link' && linkKey(link) === inspection.id));
-            path.classList.toggle('subdued', Boolean(activeLinks && !activeLinks.has(link)));
+            group.classList.toggle('subdued', Boolean(activeLinks && !activeLinks.has(link)));
         }
     }
 
@@ -174,8 +163,7 @@
 
     function selectLink(index, event) {
         const clicked = event.type === 'click' && event.detail;
-        inspection = { type: 'link', id: linkKey(current.links[index]),
-            point: clicked ? canvas.point(event) : null };
+        inspection = { type: 'link', id: linkKey(current.links[index]) };
         markGraph();
         renderInspector();
         if (!clicked) $('close-inspector').focus({ preventScroll: true });
@@ -183,7 +171,10 @@
 
     function startTrace(id) {
         inspection = { type: 'node', id };
-        act(() => commit({ ...state, changedId: id }), { after: () => $('change-summary')?.focus({ preventScroll: true }) });
+        act(() => commit({ ...state, changedId: id }), {
+            fit: guideIndex !== null && $('author-graph').clientWidth <= 600,
+            after: () => $('change-summary')?.focus({ preventScroll: true }),
+        });
     }
 
     function renderInspector() {
@@ -199,21 +190,23 @@
         const labels = new Map(current.nodes.map(item => [item.id, item.label]));
         const actions = element('div', 'actions');
         if (link) {
-            details.append(element('p', 'inspection-kind', origins[link.origin]),
-                element('h2', '', labels.get(link.source) + ' → ' + labels.get(link.target)),
+            const heading = element('h2', '', labels.get(link.source) + ' → ' + labels.get(link.target));
+            heading.id = 'inspection-title';
+            details.append(heading, element('p', 'inspection-kind', origins[link.origin]),
                 element('p', 'summary inspection-section', link.evidence));
             if (link.id && guideIndex === null) actions.append(action('Edit evidence', () => openLink(link.id)));
         } else {
-            details.append(element('p', 'inspection-kind', kinds[node.kind] || 'Object'),
-                element('h2', '', node.label));
+            const heading = element('h2', '', node.label);
+            heading.id = 'inspection-title';
+            details.append(heading, element('p', 'inspection-kind', kinds[node.kind] || 'Object'));
             if (node.description) details.append(element('p', 'summary', node.description));
             if (node.kind === 'missing') {
                 const references = current.links.filter(item => item.source === node.id).map(item => labels.get(item.target));
                 details.append(element('p', 'gap-notice small', references.length
-                    ? 'Referenced by ' + [...new Set(references)].join(', ') + '. The definition is missing.'
+                    ? 'Missing definition. Referenced by ' + [...new Set(references)].join(', ') + '.'
                     : 'This object definition is missing.'));
                 if (!node.id.startsWith('manual:'))
-                    actions.append(action('Import definition', () => show($('import-dialog'))));
+                    actions.append(action('Import definition', () => show($('import-dialog')), 'primary'));
             } else if (node.incomplete) {
                 details.append(element('p', 'gap-notice small', 'Some SQL dependencies still need verification.'));
             }
@@ -233,13 +226,13 @@
                 });
                 field.append(input);
                 details.append(field);
-                actions.append(action('Clear trace', clearTrace));
             } else if (node.kind !== 'missing' && (guideIndex === null || (guideIndex >= example.changeStep && node.id === example.rule))) {
                 actions.append(action('Trace impact', () => startTrace(node.id), 'primary'));
             }
             if (guideIndex === null && manualKinds.has(node.kind))
                 actions.append(action('Edit object', () => openObject(node.kind, node)));
 
+            if (actions.childElementCount) details.append(actions);
             const connections = element('div', 'inspection-section connection-groups');
             for (const [end, other, label] of [['target', 'source', 'Upstream'], ['source', 'target', 'Downstream']]) {
                 const links = current.links.filter(item => item[end] === node.id);
@@ -251,9 +244,8 @@
             }
             if (connections.childElementCount) details.append(connections);
         }
-        if (actions.childElementCount) details.append(actions);
+        if (link && actions.childElementCount) details.append(actions);
         controls();
-        positionInspector();
     }
 
     function clearTrace() {
@@ -328,7 +320,7 @@
             if (message) note(message);
             if (dialog) dialog.close();
             $('save-status').textContent = guideIndex !== null ? 'Example session'
-                : adapter.persistent ? 'Saved in browser' : 'Save a project file to keep changes';
+                : adapter.persistent ? 'Saved in browser' : 'Download the project to keep changes';
             succeeded = true;
         } catch (error) {
             note(error.message, true, dialog);
@@ -422,8 +414,27 @@
     for (const dialog of document.querySelectorAll('dialog'))
         dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
     $('import-button').addEventListener('click', () => show($('import-dialog')));
-    const picker = $('type-dialog');
-    for (const id of ['start-project', 'add-object']) $(id).addEventListener('click', () => show(picker));
+    const picker = $('type-dialog'), addMenu = $('add-menu-toggle');
+    function showPicker(withProjectActions) {
+        $('picker-project-actions').hidden = !withProjectActions;
+        show(picker);
+    }
+    function closeAddMenu() {
+        addMenu.setAttribute('aria-expanded', 'false');
+    }
+    function restoreAddMenuFocus() {
+        if (addMenu.getAttribute('aria-expanded') !== 'true') return;
+        closeAddMenu();
+        addMenu.focus({ preventScroll: true });
+    }
+    addMenu.addEventListener('click', () => {
+        addMenu.setAttribute('aria-expanded', String(addMenu.getAttribute('aria-expanded') === 'false'));
+    });
+    $('start-project').addEventListener('click', () => showPicker(true));
+    $('add-object').addEventListener('click', () => {
+        restoreAddMenuFocus();
+        showPicker(false);
+    });
     for (const button of picker.querySelectorAll('[data-kind]')) button.addEventListener('click', () => {
         picker.close();
         openObject(button.dataset.kind);
@@ -440,7 +451,10 @@
         picker.close();
         $('project-file').click();
     });
-    $('add-link').addEventListener('click', () => openLink());
+    $('add-link').addEventListener('click', () => {
+        restoreAddMenuFocus();
+        openLink();
+    });
     $('about-button').addEventListener('click', () => show($('about-dialog')));
     $('inspect-trace').addEventListener('click', () => selectObject(state.changedId, true));
     $('clear-trace').addEventListener('click', clearTrace);
@@ -448,6 +462,7 @@
     const menus = [...document.querySelectorAll('details.menu')];
     document.addEventListener('click', event => {
         for (const menu of menus) if (!menu.contains(event.target) || event.target.closest('button')) menu.open = false;
+        if (!event.target.closest('.canvas-tools')) closeAddMenu();
     });
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
@@ -455,6 +470,9 @@
         if (open) {
             open.open = false;
             open.querySelector('summary').focus();
+        } else if (addMenu.getAttribute('aria-expanded') === 'true' && addMenu.getClientRects().length) {
+            closeAddMenu();
+            addMenu.focus();
         } else resetInspection();
     });
     $('open-project').addEventListener('click', () => $('project-file').click());
@@ -475,12 +493,12 @@
     }, { message: 'Editable project downloaded.' }));
     $('new-project').addEventListener('click', () => {
         if ((graph().nodes.length || state.summary) &&
-            !window.confirm('Start a new project? Save your current project first if you need it.')) return;
+            !window.confirm('Start a new project? Download your current project first if you need it.')) return;
         act(async () => {
             syncProject(await adapter.request('/api/new', { name: 'Untitled project' }));
             guideIndex = null;
             inspection = null;
-        }, { fit: true, after: () => show(picker) });
+        }, { fit: true, after: () => showPicker(true) });
     });
     $('rename-project').addEventListener('click', () => {
         $('rename-name').value = $('project-name').textContent;
@@ -588,6 +606,6 @@
         syncProject(payload);
         ready = true;
         render({ fit: true });
-        $('save-status').textContent = adapter.persistent ? 'Saved in browser' : 'Save a project file to keep changes';
+        $('save-status').textContent = adapter.persistent ? 'Saved in browser' : 'Download the project to keep changes';
     }).catch(error => note(error.message, true));
 })();

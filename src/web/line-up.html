@@ -19,64 +19,73 @@
           <button type="button" id="new-project" disabled>New project</button>
           <button type="button" id="rename-project" disabled>Rename project</button>
           <button type="button" id="open-project" disabled>Open project</button>
-          <button type="button" id="save-project" disabled>Save project</button>
+          <button type="button" id="save-project" disabled>Download project</button>
           <button type="button" id="about-button" disabled>About Branchbeam</button>
         </div>
       </details>
     </div>
     <div class="actions">
       <span id="save-status" class="muted small" role="status">Opening editor…</span>
-      <button type="button" class="icon-button" id="import-button" title="Import T-SQL" aria-label="Import T-SQL" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 13v7h16v-7"/></svg>
+      <button type="button" class="labeled-icon" id="import-button" title="Import T-SQL" aria-label="Import T-SQL" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 13v7h16v-7"/></svg><span>Import T-SQL</span>
       </button>
-      <button type="button" id="preview-button" class="primary" hidden disabled>Export review</button>
+      <button type="button" id="preview-button" class="primary" hidden disabled>Preview review</button>
       <input id="project-file" type="file" accept=".json" hidden>
     </div>
   </header>
   <main id="workspace" aria-label="Lineage workspace">
-    <div id="author-graph" tabindex="0" aria-label="Lineage canvas. Drag blank space to pan or use the arrow keys."></div>
-    <div class="canvas-tools" aria-label="Edit the graph">
-      <button type="button" class="icon-button" id="add-object" aria-label="Add object" title="Add object" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
-      </button>
-      <button type="button" class="icon-button" id="add-link" aria-label="Add link" title="Add link" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-3 1-1a4 4 0 0 1 6 6l-2 2m-1 5-1 1a4 4 0 0 1-6-6l2-2"/></svg>
-      </button>
-    </div>
-    <div class="map-legend" aria-label="Dependency types">
-      <span><i class="sql"></i>From SQL</span>
-      <span><i class="manual"></i>Analyst link</span>
-      <span><i class="gap"></i>Unresolved</span>
-    </div>
-    <div id="trace-status" class="trace-status" hidden>
-      <button type="button" id="inspect-trace"></button>
-      <span id="impact-summary" class="muted small" role="status"></span>
-      <button type="button" class="icon-button" id="clear-trace" aria-label="Clear impact trace" title="Clear impact trace">×</button>
-    </div>
-    <section id="empty-graph" class="empty" aria-labelledby="welcome-title">
-      <h1 id="welcome-title">Start a lineage map</h1>
-      <p>Import T-SQL or add an object to begin</p>
-      <div class="actions">
-        <button type="button" id="start-project" class="primary" disabled>New project</button>
-        <button type="button" id="load-example" disabled>Load Echo Base example</button>
+    <div class="map-stage">
+      <div class="canvas-toolbar">
+        <div class="canvas-tools" aria-label="Edit the graph">
+          <button type="button" id="add-menu-toggle" aria-expanded="false" aria-controls="add-actions">Add</button>
+          <div id="add-actions">
+            <button type="button" class="labeled-icon" id="add-object" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><span>Add object</span>
+            </button>
+            <button type="button" class="labeled-icon" id="add-link" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-3 1-1a4 4 0 0 1 6 6l-2 2m-1 5-1 1a4 4 0 0 1-6-6l2-2"/></svg><span>Add link</span>
+            </button>
+          </div>
+        </div>
+        <div class="map-legend" aria-label="Dependency types">
+          <span><i class="sql" aria-hidden="true"></i>From SQL</span>
+          <span><i class="manual" aria-hidden="true"></i>Analyst link</span>
+          <span><i class="gap" aria-hidden="true"></i>Unresolved</span>
+        </div>
+        <div id="trace-status" class="trace-status" hidden>
+          <button type="button" id="inspect-trace"></button>
+          <span id="impact-summary" class="muted small" role="status"></span>
+          <button type="button" id="clear-trace">Clear trace</button>
+        </div>
       </div>
-    </section>
-    <p id="message" class="notice" role="status" hidden></p>
-    <aside id="object-detail" class="inspector" aria-label="Inspection details" hidden>
-      <button type="button" class="icon-button inspector-close" id="close-inspector" aria-label="Close details" title="Close details">×</button>
+      <div class="canvas-frame">
+        <div id="author-graph" tabindex="0" aria-label="Lineage canvas. Drag blank space to pan or use the arrow keys."></div>
+        <section id="empty-graph" class="empty" aria-labelledby="welcome-title">
+          <h1 id="welcome-title">Start a lineage map</h1>
+          <p>Import T-SQL or add an object to begin</p>
+          <div class="actions">
+            <button type="button" id="start-project" class="primary" disabled>New project</button>
+            <button type="button" id="load-example" disabled>Load Echo Base example</button>
+          </div>
+        </section>
+        <p id="message" class="notice" role="status" hidden></p>
+        <div class="zoom-bar" aria-label="Map zoom">
+          <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <details id="zoom-menu" class="menu">
+            <summary aria-label="Zoom and fit"><span id="zoom-percent">100%</span></summary>
+            <div class="menu-items">
+              <button type="button" id="fit-all">Fit all</button>
+              <button type="button" id="zoom-reset">Reset to 100%</button>
+            </div>
+          </details>
+          <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7v14"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <aside id="object-detail" class="inspector" aria-labelledby="inspection-title" hidden>
+      <button type="button" class="icon-button inspector-close" id="close-inspector" aria-label="Close details" title="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div id="inspector-content"></div>
     </aside>
-    <div class="zoom-bar" aria-label="Map zoom">
-      <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-      <details id="zoom-menu" class="menu">
-        <summary aria-label="Zoom and fit"><span id="zoom-percent">100%</span></summary>
-        <div class="menu-items">
-          <button type="button" id="fit-all">Fit all</button>
-          <button type="button" id="zoom-reset">Reset to 100%</button>
-        </div>
-      </details>
-      <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
-    </div>
   </main>
   <aside id="example-guide" class="example-guide" aria-label="Echo Base walkthrough" hidden>
     <div class="guide-copy" aria-live="polite">
@@ -120,20 +129,20 @@
     <h2 id="type-title" tabindex="-1" autofocus>Choose an object type</h2>
     <div class="type-options">
       <button type="button" data-kind="measure">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>Measure
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg><span><strong>Measure</strong><small>A metric you calculate or track.</small></span>
       </button>
       <button type="button" data-kind="report">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zm9 0v5h5M8 12h8m-8 4h8"/></svg>Report
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zm9 0v5h5M8 12h8m-8 4h8"/></svg><span><strong>Report</strong><small>A report or dashboard that uses data.</small></span>
       </button>
       <button type="button" data-kind="rule">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 9-9 9-9-9zm-3 9 2 2 4-4"/></svg>Business rule
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 9-9 9-9-9zm-3 9 2 2 4-4"/></svg><span><strong>Business rule</strong><small>A condition that determines an outcome.</small></span>
       </button>
       <button type="button" data-kind="dataset">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12a7 3 0 0 0 14 0V6M5 12a7 3 0 0 0 14 0"/></svg>Dataset
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12a7 3 0 0 0 14 0V6M5 12a7 3 0 0 0 14 0"/></svg><span><strong>Dataset</strong><small>A collection of data you map by hand.</small></span>
       </button>
     </div>
     <div class="actions picker-actions">
-      <div class="actions">
+      <div class="actions" id="picker-project-actions">
         <button type="button" id="picker-import">Import T-SQL</button>
         <button type="button" id="picker-open">Open saved project</button>
       </div>
@@ -153,9 +162,10 @@
   <dialog id="link-dialog" aria-labelledby="link-title">
     <form id="link-form">
       <h2 id="link-title">Add link</h2>
+      <p class="link-direction">Source → Dependent object</p>
       <label>Source <select id="link-source" required></select></label>
       <label>Dependent object <select id="link-target" required></select></label>
-      <label>Evidence <textarea id="link-evidence" rows="3" maxlength="1000" required placeholder="Explain how the dependent object uses this source."></textarea></label>
+      <label>Evidence <textarea id="link-evidence" rows="3" maxlength="1000" required aria-describedby="link-evidence-help"></textarea><span id="link-evidence-help" class="muted small">Explain how the dependent object uses this source.</span></label>
       <p class="error" role="alert" hidden></p>
       <div class="actions"><button type="button" id="remove-link" hidden>Remove link</button><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save link</button></div>
     </form>
