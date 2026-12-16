@@ -1,10 +1,10 @@
-/* Map navigation and inspector positioning, independent of the project data. */
+/* Map navigation, independent of the project data. */
 (() => {
     'use strict';
     const $ = id => document.getElementById(id);
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-    function setupLineUpCanvas(onBlank, onCamera) {
+    function setupLineUpCanvas(onBlank) {
         const host = $('author-graph');
         const menu = $('zoom-menu');
         let scene, layout, drag;
@@ -14,7 +14,6 @@
         function apply() {
             if (scene) scene.canvas.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + zoom + ')';
             $('zoom-percent').textContent = Number((zoom * 100).toFixed(1)) + '%';
-            onCamera();
         }
 
         function setScene(next, nextLayout) {
@@ -40,17 +39,13 @@
                 bounds.bottom = Math.max(bounds.bottom, point.y + layout.cardHeight);
             }
             const width = host.clientWidth, height = host.clientHeight;
-            const panel = $('object-detail');
-            const narrow = width <= 600;
-            const insetTop = narrow ? Math.min(118, height * .2) : 0;
-            const insetBottom = narrow && !panel.hidden ? panel.offsetHeight + 70 : 0;
-            const visibleHeight = Math.max(height * .25, height - insetTop - insetBottom);
+            const visibleHeight = Math.max(1, height - Math.min(62, height * .18));
             const padX = Math.min(104, width * .08), padY = Math.min(100, visibleHeight * .18);
             zoom = Math.min(1, (width - padX * 2) / (bounds.right - bounds.left),
                 (visibleHeight - padY * 2) / (bounds.bottom - bounds.top));
             if (!focused?.length) fullFit = zoom;
             x = width / 2 - zoom * (bounds.left + bounds.right) / 2;
-            y = insetTop + visibleHeight / 2 - zoom * (bounds.top + bounds.bottom) / 2;
+            y = visibleHeight / 2 - zoom * (bounds.top + bounds.bottom) / 2;
             apply();
         }
 
@@ -67,43 +62,6 @@
             const bounds = host.getBoundingClientRect();
             return { x: (event.clientX - bounds.left - x) / zoom,
                 y: (event.clientY - bounds.top - y) / zoom };
-        }
-
-        function anchorRect(world) {
-            const bounds = host.getBoundingClientRect();
-            const left = bounds.left + x + world.x * zoom;
-            const top = bounds.top + y + world.y * zoom;
-            return { left, right: left, top, bottom: top };
-        }
-
-        function placeInspector(panel, anchor) {
-            if (panel.hidden) return;
-            const bounds = host.getBoundingClientRect(), panelWidth = panel.offsetWidth;
-            const panelHeight = panel.offsetHeight, margin = 12, gap = 14;
-            const w = bounds.width, h = bounds.height;
-            const right = Math.max(margin, w - panelWidth - margin);
-            const zoomTop = $('zoom-menu').parentElement.getBoundingClientRect().top - bounds.top;
-            const bottom = Math.max(margin, Math.min(h - panelHeight - margin, zoomTop - panelHeight - gap));
-            let left = right, top = bottom;
-            const inView = anchor && anchor.right >= bounds.left && anchor.left <= bounds.right &&
-                anchor.bottom >= bounds.top && anchor.top <= bounds.bottom;
-            if (inView && w > 600) {
-                const a = { left: anchor.left - bounds.left, right: anchor.right - bounds.left,
-                    top: anchor.top - bounds.top, bottom: anchor.bottom - bounds.top };
-                const trial = [
-                    [a.right + gap, a.bottom + gap],
-                    [a.left - panelWidth - gap, a.bottom + gap],
-                    [a.right + gap, a.top - panelHeight - gap],
-                    [a.left - panelWidth - gap, a.top - panelHeight - gap],
-                    [a.right + gap, clamp(a.top, margin, bottom)],
-                    [a.left - panelWidth - gap, clamp(a.top, margin, bottom)],
-                    [clamp(a.left, margin, right), a.bottom + gap],
-                    [clamp(a.left, margin, right), a.top - panelHeight - gap],
-                ].find(([l, t]) => l >= margin && l <= right && t >= margin && t <= bottom);
-                if (trial) [left, top] = trial;
-            }
-            panel.style.left = left + 'px';
-            panel.style.top = top + 'px';
         }
 
         function stopDrag() {
@@ -203,8 +161,7 @@
         $('zoom-out').addEventListener('click', () => zoomAt(zoom / 1.2));
         $('zoom-reset').addEventListener('click', () => { menu.open = false; zoomAt(1); });
         $('fit-all').addEventListener('click', () => { menu.open = false; fit(); });
-        new ResizeObserver(onCamera).observe(host);
-        return { setScene, fit, point, anchorRect, placeInspector };
+        return { setScene, fit };
     }
 
     window.setupLineUpCanvas = setupLineUpCanvas;

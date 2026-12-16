@@ -6,210 +6,267 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="author" content="Anton Prisiazhniuk">
   <title>Branchbeam</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHRpdGxlPkJyYW5jaGJlYW08L3RpdGxlPgogIDxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSIzMCIgaGVpZ2h0PSIzMCIgcng9IjciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI2RjZTNlNyIvPgogIDxkZWZzPgogICAgPHBhdGggaWQ9ImIiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTkgNmg4LjJjNC4xIDAgNi4zIDEuOSA2LjMgNSAwIDEuOC0uOSAzLjMtMi41IDQuMiAyLjEuOCAzLjEgMi42IDMuMSA0LjkgMCAzLjUtMi42IDUuOS03IDUuOUg5VjZabTQuNCA0djRoMy4yYzEuNiAwIDIuNS0uNyAyLjUtMnMtLjktMi0yLjUtMmgtMy4yWm0wIDcuOHY0LjFIMTdjMS44IDAgMi43LS43IDIuNy0yLjEgMC0xLjMtLjktMi0yLjctMmgtMy42WiIvPgogIDwvZGVmcz4KICA8dXNlIGhyZWY9IiNiIiB4PSItMS40IiBmaWxsPSIjZWQ2MDc2Ii8+CiAgPHVzZSBocmVmPSIjYiIgeD0iMS40IiBmaWxsPSIjNTJjOGRjIi8+CiAgPHVzZSBocmVmPSIjYiIgZmlsbD0iIzExMTkyMiIvPgo8L3N2Zz4K">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHRpdGxlPkJyYW5jaGJlYW08L3RpdGxlPgogIDxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSIzMCIgaGVpZ2h0PSIzMCIgcng9IjciIGZpbGw9IiNmZmYiIHN0cm9rZT0iI2RjZTNlNyIvPgogIDxkZWZzPgogICAgPHBhdGggaWQ9ImIiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTkgNmg4LjJjNC4xIDAgNi4zIDEuOSA2LjMgNSAwIDEuOC0uOSAzLjMtMi41IDQuMiAyLjEuOCAzLjEgMi42IDMuMSA0LjkgMCAzLjUtMi42IDUuOS03IDUuOUg5VjZabTQuNCA0djRoMy4yYzEuNiAwIDIuNS0uNyAyLjUtMnMtLjktMi0yLjUtMmgtMy4yWm0wIDcuOHY0LjFIMTdjMS44IDAgMi43LS43IDIuNy0yLjEgMC0xLjMtLjktMi0yLjctMmgtMy42WiIvPgogIDwvZGVmcz4KICA8dXNlIGhyZWY9IiNiIiB4PSItMS40IiBmaWxsPSIjZWM2MDc3Ii8+CiAgPHVzZSBocmVmPSIjYiIgeD0iMS40IiBmaWxsPSIjNTJjOGRjIi8+CiAgPHVzZSBocmVmPSIjYiIgZmlsbD0iIzExMTkyMiIvPgo8L3N2Zz4K">
   <style>
 :root {
     color-scheme: light;
     font: 16px/1.5 system-ui, sans-serif;
-    color: #111922;
-    background: #fff;
+    color: var(--ink);
+    background: var(--panel);
     --ink: #111922;
     --muted: #53606a;
-    --line: #dce3e7;
+    --context: #697888;
     --panel: #fff;
-    --accent: #564bb1;
-    --sql: #375c84;
-    --manual: #6551b4;
-    --gap: #94541d;
+    --canvas: #f7f9fa;
+    --line: #dce3e7;
+    --control-line: #83919e;
+    --hover: #edf1f4;
+    --changed: #e7edf1;
+    --primary-hover: #303f49;
+    --brand-coral: #ec6077;
+    --brand-cyan: #52c8dc;
+    --radius-control: 6px;
+    --radius-card: 8px;
+    --radius-panel: 12px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input, select, textarea { font: inherit; }
-button, input, select, textarea { color: inherit; }
-a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--ink); text-underline-offset: .18em; }
 button {
-    background: white;
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    background: var(--panel);
+    border: 1px solid var(--control-line);
+    border-radius: var(--radius-control);
     cursor: pointer;
     padding: 7px 12px;
+    touch-action: manipulation;
 }
-button:hover:enabled { background: #e9f1f7; border-color: #9bb5c9; }
+button:hover:enabled { background: var(--hover); border-color: var(--ink); }
 button:disabled { opacity: .52; cursor: default; }
-:focus-visible { outline: 2px solid #316a99; outline-offset: 3px; }
-button.primary { background: var(--ink); color: white; border-color: var(--ink); }
-button.primary:hover:enabled { background: #303f49; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+button.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); font-weight: 650; }
+button.primary:hover:enabled { background: var(--primary-hover); }
 [hidden] { display: none !important; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; line-height: 1.4; }
-.topbar, .actions { display: flex; align-items: center; gap: 8px; }
-.topbar { justify-content: space-between; flex-wrap: wrap; }
-.topbar { padding: 12px clamp(14px, 4vw, 52px); background: var(--panel); border-bottom: 1px solid var(--line); }
-.brand { color: var(--ink); font-size: 1.35rem; font-weight: 800; letter-spacing: -.05em; white-space: nowrap;
-    text-shadow: -1px 0 #ec6077, 1px 0 #52c8dc; }
+.topbar, .actions { display: flex; align-items: center; gap: var(--space-2); }
+.topbar { justify-content: space-between; flex-wrap: wrap; padding: 12px clamp(14px, 4vw, 52px); background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand {
+    font-size: 1.35rem; font-weight: 800; letter-spacing: -.05em; white-space: nowrap;
+    text-shadow: -1px 0 var(--brand-coral), 1px 0 var(--brand-cyan);
+}
 .actions { flex-wrap: wrap; }
-.page { max-width: 1330px; margin: 0 auto; padding: clamp(14px, 4vw, 40px); }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }
-.notice, .gap-notice { padding: 9px 12px; border-radius: 6px; background: #e0edf6; margin-bottom: 12px; }
-.notice.error, .gap-notice { background: #fff2e4; color: #773c11; }
-.error { color: #8c3524; }
+.notice, .gap-notice, .error {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--hover);
+}
+.notice.error, .error { border-color: var(--control-line); }
 .empty { padding: 32px 12px; text-align: center; }
-.empty p { color: var(--muted); margin-bottom: 12px; }
+.empty p { color: var(--muted); }
 label { display: grid; gap: 5px; font-weight: 600; font-size: .9rem; min-width: 0; }
-input, textarea, select { border: 1px solid var(--line); border-radius: 6px; background: white; padding: 8px; width: 100%; font-weight: 400; }
+input, textarea, select {
+    border: 1px solid var(--control-line); border-radius: var(--radius-control);
+    background: var(--panel); padding: var(--space-2); width: 100%; font-weight: 400;
+}
 textarea { resize: vertical; }
-dialog { border: 1px solid var(--line); border-radius: 12px; color: var(--ink); padding: 20px; width: min(540px, calc(100% - 24px)); }
-dialog::backdrop { background: rgb(17 36 52 / .55); }
-form, .preview { display: grid; gap: 12px; }
+dialog {
+    border: 1px solid var(--line); border-radius: var(--radius-panel);
+    color: var(--ink); background: var(--panel); padding: clamp(16px, 4vw, 24px);
+    width: min(540px, calc(100% - 24px)); max-height: calc(100% - 24px);
+    overscroll-behavior: contain;
+}
+dialog::backdrop { background: rgb(17 25 34 / .46); }
+form, .preview { display: grid; gap: var(--space-4); }
 dialog:not([open]) { display: none; }
 dialog .actions { justify-content: flex-end; }
-.preview { width: min(1220px, calc(100% - 24px)); }
-.graph-scroll { overflow: auto; position: relative; border-radius: 8px; border: 1px solid #dce6ee; margin-top: 12px; background: #f7fafc; }
+.preview { width: min(1100px, calc(100% - 24px)); grid-template-columns: minmax(0, 1fr); }
+.page { max-width: 1100px; margin: 0 auto; padding: clamp(16px, 4vw, 40px); }
+.page > footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
+.review-section { margin-top: 20px; }
+.review-section h2 { margin-bottom: 6px; }
+.review-section .gap-notice { margin-top: 12px; }
+.proposal .summary { max-width: 70ch; }
+.summary, footer, .report-list, .gap-list { overflow-wrap: anywhere; }
+.summary, pre { white-space: pre-wrap; }
+.report-list, .gap-list { padding-left: 22px; margin: 5px 0 10px; }
+.evidence { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+summary { cursor: pointer; }
+.evidence p { padding: 6px 0 2px 18px; }
+.origin { display: inline-block; font-size: .76rem; padding: 2px 6px; margin-right: 6px; background: var(--hover); border-radius: 4px; }
+.origin.gap { outline: 1px dashed var(--context); outline-offset: -1px; }
+
+.graph-scroll { overflow: auto; position: relative; border-radius: var(--radius-card); border: 1px solid var(--line); margin-top: 8px; background: var(--canvas); }
 .graph { position: relative; min-width: 100%; }
 .graph svg { position: absolute; inset: 0; overflow: visible; }
-.edge { fill: none; stroke-width: 2; }
-.edge.sql { stroke: var(--sql); }
-.edge.manual { stroke: var(--manual); stroke-dasharray: 6 4; }
-.edge.gap { stroke: var(--gap); stroke-dasharray: 2 4; }
-.arrow.sql { fill: var(--sql); }
-.arrow.manual { fill: var(--manual); }
-.arrow.gap { fill: var(--gap); }
+.dependency { color: var(--ink); }
+.dependency.subdued { color: var(--context); }
+g[data-link-index]:is(:hover, :focus-visible, [aria-pressed="true"]) { color: var(--ink); }
+.edge, .edge-stem { fill: none; stroke: currentColor; stroke-width: 2.25; }
+.manual .edge { stroke-dasharray: 6 4; }
+.gap .edge { stroke-dasharray: .5 4.5; stroke-linecap: round; }
+.arrow { fill: currentColor; }
+.edge-casing, .edge-separator { fill: none; stroke: none; pointer-events: none; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
+g[data-link-index]:hover :is(.edge, .edge-stem) { stroke-width: 3; }
+g[data-link-index]:is([aria-pressed="true"], :focus-visible) :is(.edge, .edge-stem) { stroke-width: 3.5; }
+g[data-link-index][aria-pressed="true"] .edge-casing { stroke: var(--changed); stroke-width: 8; }
+g[data-link-index]:focus-visible { outline: none; }
+g[data-link-index]:focus-visible .edge-casing { stroke: var(--ink); stroke-width: 10; }
+g[data-link-index]:focus-visible .edge-separator { stroke: var(--panel); stroke-width: 7; }
 .card {
-    position: absolute;
-    width: 180px;
-    height: 66px;
-    display: grid;
-    align-content: center;
-    gap: 1px;
-    padding: 6px 10px;
-    background: white;
-    border: 1px solid #aebfcc;
-    border-radius: 8px;
-    line-height: 1.2;
-    text-align: left;
+    position: absolute; width: 180px; height: 66px; display: grid;
+    align-content: center; gap: 3px; padding: 6px 10px;
+    background: var(--panel); border: 1px solid var(--control-line);
+    border-radius: var(--radius-card); line-height: 1.2; text-align: left;
 }
+.card-name { font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card-kind { display: flex; gap: 6px; align-items: center; font-size: .75rem; color: var(--muted); }
-.card-kind span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-kind::before { content: ''; display: inline-block; width: 8px; height: 8px; background: var(--sql); border-radius: 1px; flex: none; }
-.kind-view .card-kind::before { background: none; border: 1.5px solid var(--sql); }
-.kind-rule .card-kind::before { transform: rotate(45deg); background: #685c9e; }
-.kind-measure .card-kind::before { border-radius: 50%; background: var(--manual); }
-.kind-report .card-kind::before { width: 11px; border-radius: 1px; background: #36566b; }
-.kind-dataset .card-kind::before { background: #387b75; border-radius: 40%; }
-.kind-missing .card-kind::before { border-radius: 50%; background: var(--gap); }
-.kind-missing { border-style: dashed; border-color: var(--gap); }
-.card.changed { border: 2px solid var(--accent); background: #f1edff; }
-.card[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
-.card-name { font-size: .82rem; font-weight: 650; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.edge.subdued { opacity: .28; }
-.card.subdued { background: #f2f2f8; color: var(--muted); }
-.review-section { margin: 16px 0 8px; }
-.summary { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; }
-.report-list { padding-left: 24px; margin: 6px 0 10px; overflow-wrap: anywhere; }
-.evidence { padding: 7px 0; border-bottom: 1px solid #e5edf3; overflow-wrap: anywhere; }
-summary { cursor: pointer; }
-.evidence p { padding: 0 0 4px 18px; }
-.origin { font-size: .76rem; padding: 2px 6px; margin-right: 6px; background: #e5edf5; color: var(--accent); border-radius: 4px; white-space: nowrap; }
-.origin.manual { background: #ece6fc; color: var(--manual); }
-.origin.gap { background: #fff2e4; color: var(--gap); }
-footer { overflow-wrap: anywhere; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-kind span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-kind::before { content: ''; display: inline-block; width: 8px; height: 8px; background: currentColor; border-radius: 1px; flex: none; }
+.kind-view .card-kind::before { background: none; border: 1.5px solid currentColor; }
+.kind-rule .card-kind::before { transform: rotate(45deg); }
+.kind-measure .card-kind::before, .kind-missing .card-kind::before { border-radius: 50%; }
+.kind-report .card-kind::before { width: 11px; }
+.kind-dataset .card-kind::before { border-radius: 40%; }
+.kind-missing { border: 1.5px dashed var(--context); }
+.change-label { display: none; color: var(--ink); font-weight: 650; margin-inline-start: auto; }
+.card.changed { background: var(--changed); }
+.card.changed .change-label { display: inline; }
+.card.subdued { color: var(--muted); background: var(--canvas); }
+.card[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.graph-world .card:hover:enabled { background: var(--hover); border-color: var(--ink); }
+.graph-world .card.changed:hover:enabled { background: var(--changed); }
 
 .editor { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-.editor .topbar { z-index: 4; flex: none; flex-wrap: nowrap; padding: 9px 18px; gap: 6px; }
-.editor .topbar > .actions { flex: none; flex-wrap: nowrap; }
-.editor .topbar .primary { height: 34px; padding-block: 3px; white-space: nowrap; }
-.project-bar { display: flex; align-items: center; min-width: 0; gap: 12px; }
-.landing :is(#project-menu, .topbar > .actions, #author-graph, .canvas-tools, .map-legend, .zoom-bar) { display: none; }
-.guided :is(.canvas-tools, #import-button) { display: none; }
-.guided .map-legend { left: 16px; }
-#project-menu { border-left: 1px solid var(--line); padding-left: 9px; min-width: 0; }
-#project-name { display: block; max-width: min(26vw, 250px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#workspace { position: relative; isolation: isolate; flex: 1; min-height: 0; overflow: hidden; }
+.editor .topbar { z-index: 4; flex: none; flex-wrap: nowrap; padding: 9px 18px; gap: var(--space-2); }
+.editor .topbar .actions { flex: none; flex-wrap: nowrap; }
+.editor .topbar .primary { white-space: nowrap; }
+.project-bar { display: flex; align-items: center; min-width: 0; gap: var(--space-3); }
+.landing :is(#project-menu, .topbar > .actions, #author-graph, .canvas-toolbar, .zoom-bar) { display: none; }
+.guided :is(.canvas-tools, #import-button, #save-status) { display: none; }
+#project-menu { border-left: 1px solid var(--line); padding-left: var(--space-2); min-width: 0; }
+#project-name { display: block; max-width: min(24vw, 250px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#workspace { position: relative; isolation: isolate; flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+#workspace:has(> .inspector:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(300px, min(30vw, 360px)); }
+.map-stage { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.canvas-frame { grid-row: 2; position: relative; min-height: 0; }
 #author-graph { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; cursor: grab;
-    background: radial-gradient(#dce3e7 .7px, transparent .8px) 0 0 / 22px 22px, white; }
+    background: radial-gradient(var(--line) .7px, transparent .8px) 0 0 / 22px 22px, var(--canvas); }
 #author-graph:focus-visible { outline-offset: -3px; }
 #author-graph.panning, #author-graph.panning * { cursor: grabbing; }
-#author-graph.pan-ready .card, #author-graph.pan-ready .edge-hit { cursor: grab; }
+#author-graph.pan-ready :is(.card, .edge-hit) { cursor: grab; }
 .graph-world { position: absolute; min-width: 0; transform-origin: 0 0; pointer-events: none; }
 .graph-world .card { pointer-events: auto; }
-.graph-world .card:hover:enabled { background: #eeebfa; border-color: var(--accent); }
-.edge-hit { fill: none; stroke: transparent; stroke-width: 15px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
-g[data-link-index]:is(:hover, :focus-visible, [aria-pressed="true"]) .edge { stroke-width: 3.5; opacity: 1; }
-g[data-link-index]:focus-visible { outline: none; }
-g[data-link-index]:focus-visible .edge-hit { stroke: #c9c0f54a; }
-.icon-button { display: inline-grid; place-items: center; padding: 0; width: 36px; height: 34px; }
-.icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
-.canvas-tools, .zoom-bar, .map-legend, .trace-status { position: absolute; z-index: 1; border: 1px solid var(--line); border-radius: 9px; background: white; }
-.canvas-tools { top: 20px; left: 16px; display: grid; padding: 3px; }
-.canvas-tools button { border: 0; width: 34px; border-radius: 6px; }
-.map-legend { top: 20px; left: 70px; display: flex; flex-wrap: wrap; padding: 7px 9px; gap: 5px 12px; font-size: .75rem; color: var(--muted); }
+.canvas-toolbar { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px var(--space-4); border-bottom: 1px solid var(--line); background: var(--panel); }
+.canvas-tools { position: relative; }
+#add-menu-toggle { display: none; }
+#add-actions { display: flex; gap: 6px; }
+.icon-button, .labeled-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.icon-button { min-width: 36px; height: 36px; padding: 0; }
+.labeled-icon { white-space: nowrap; }
+.icon-button svg, .labeled-icon svg, .type-options svg, .object-pictogram {
+    width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round;
+}
+.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; font-size: .75rem; color: var(--muted); }
 .map-legend span { display: flex; gap: 5px; align-items: center; }
-.map-legend i { width: 19px; display: inline-block; border-top: 2px solid var(--sql); }
-.map-legend .manual { border-color: var(--manual); border-style: dashed; border-width: 2px 0 0; }
-.map-legend .gap { border-color: var(--gap); border-style: dotted; border-width: 2px 0 0; }
-.trace-status { top: 20px; right: 16px; display: flex; align-items: center; gap: 7px; padding: 3px 5px 3px 8px; max-width: calc(100% - 86px); }
-.trace-status button { font-size: .8rem; border: 0; background: #f2effc; color: var(--accent); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.trace-status .icon-button { background: transparent; color: var(--muted); height: 28px; width: 28px; flex: none; }
+.map-legend i { width: 19px; display: inline-block; border-top: 2px solid var(--ink); }
+.map-legend .manual { border-top-style: dashed; }
+.map-legend .gap { border-top-style: dotted; }
+.trace-status { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; margin-left: auto; }
+.trace-status button { font-size: .8rem; border-color: var(--line); }
+#inspect-trace { background: var(--hover); max-width: min(200px, 52vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#inspect-trace:hover:enabled { border-color: var(--ink); }
 .editor .empty { position: absolute; top: 50%; left: 50%; width: min(520px, calc(100% - 32px)); transform: translate(-50%, -50%);
-    padding: clamp(24px, 5vw, 44px) 16px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+    padding: clamp(24px, 5vw, 44px) 16px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--panel); }
 .editor .empty h1 { font-size: clamp(1.65rem, 6vw, 2.15rem); margin-bottom: 9px; }
 .editor .empty .actions { justify-content: center; margin-top: 23px; }
-.editor .notice { position: absolute; z-index: 2; bottom: 57px; left: 16px; max-width: min(520px, 88vw); max-height: 30%; overflow: auto; border: 1px solid var(--line); }
-.zoom-bar { bottom: 16px; left: 16px; display: flex; align-items: center; }
+.editor .notice { position: absolute; z-index: 2; bottom: 62px; left: 16px; max-width: min(520px, calc(100% - 32px)); max-height: 35%; overflow: auto; }
+.zoom-bar { position: absolute; z-index: 1; bottom: 16px; left: 16px; display: flex; align-items: center; border: 1px solid var(--control-line); border-radius: var(--radius-card); background: var(--panel); }
 .zoom-bar:has(details[open]) { z-index: 3; }
-.zoom-bar > button { border: 0; width: 35px; border-radius: 7px; }
+.zoom-bar > button { border: 0; border-radius: var(--radius-control); }
 .menu { position: relative; }
-.menu > summary { display: flex; align-items: center; gap: 9px; list-style: none; padding: 7px 8px; font-size: .83rem; font-weight: 650; }
+.menu > summary { display: flex; align-items: center; gap: var(--space-2); list-style: none; padding: 7px 8px; font-size: .83rem; font-weight: 650; }
 .menu > summary::after { content: ''; flex: none; border: solid currentColor; border-width: 0 1px 1px 0; width: 5px; height: 5px; transform: rotate(45deg); margin-top: -3px; }
 .menu > summary::-webkit-details-marker { display: none; }
-.menu-items { position: absolute; top: calc(100% + 7px); left: 0; background: white; border: 1px solid var(--line); border-radius: 8px; padding: 4px; min-width: 160px; box-shadow: 0 4px 16px #27224612; z-index: 1; }
+.menu-items, #add-actions { background: var(--panel); }
+.menu-items { position: absolute; top: calc(100% + 7px); left: 0; border: 1px solid var(--line); border-radius: var(--radius-card); padding: 4px; min-width: 172px; box-shadow: 0 4px 16px #11192216; z-index: 1; }
 .menu-items button { width: 100%; text-align: left; font-size: .84rem; border: 0; }
 .zoom-bar .menu { border-inline: 1px solid var(--line); text-align: center; }
 .zoom-bar .menu-items { top: auto; bottom: calc(100% + 8px); left: -35px; }
-.zoom-bar summary { justify-content: center; min-width: 77px; }
-.inspector { position: absolute; z-index: 2; width: min(346px, calc(100% - 24px)); max-height: calc(100% - 78px); overflow: auto; padding: 16px;
-    background: #fffffff0; backdrop-filter: blur(7px); border: 1px solid #cfd1e4; border-radius: 12px; box-shadow: 0 5px 18px #2620461c; }
-.inspector-close { position: absolute; top: 8px; right: 8px; border: 0; width: 30px; height: 30px; background: transparent; font-size: 1.2rem; }
-.inspector h2 { font-size: 1.2rem; overflow-wrap: anywhere; margin: 4px 20px 0 0; }
-.inspection-kind { color: var(--accent); font-weight: 650; font-size: .78rem; margin-right: 24px; }
+.zoom-bar summary { justify-content: center; min-width: 75px; min-height: 36px; font-variant-numeric: tabular-nums; }
+.inspector { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--space-4);
+    background: var(--panel); border-left: 1px solid var(--line); position: relative; }
+.inspector-close { position: absolute; top: 7px; right: 7px; border: 0; }
+.inspector h2 { font-size: 1.125rem; overflow-wrap: anywhere; margin-right: 40px; }
+.inspection-kind { color: var(--muted); font-size: .78rem; margin: 3px 0 0; }
 .inspection-section { margin-top: 13px; border-top: 1px solid var(--line); padding-top: 10px; }
 #change-summary { field-sizing: content; min-height: 4.5em; max-height: 10em; }
-.inspector .gap-notice { margin: 10px 0 0; }
+.inspector .gap-notice { margin-top: 10px; }
 .inspector .actions { margin-top: 13px; }
 .inspector .actions button { font-size: .83rem; }
 .connection-groups { display: grid; gap: 4px; }
 .connection-groups summary { width: fit-content; font-size: .83rem; font-weight: 600; }
-.connection-groups button { display: block; text-align: left; font-size: .8rem; padding: 3px 6px; border: 0; color: var(--accent); overflow-wrap: anywhere; max-width: 100%; }
-#about-dialog p, #about-dialog details, #about-dialog .actions { margin-top: 10px; }
-.type-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-block: 16px; }
-.type-options button { display: grid; justify-items: center; align-content: center; gap: 7px; min-height: 82px; padding: 8px 3px; font-size: .84rem; font-weight: 650; }
-.type-options svg, .object-pictogram { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
-#type-dialog .picker-actions { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 12px; }
+.connection-groups button { display: block; text-align: left; font-size: .8rem; padding: 5px 6px; border: 0; text-decoration: underline; text-underline-offset: .16em; overflow-wrap: anywhere; max-width: 100%; }
+#about-dialog :is(p, details, .actions) { margin-top: 10px; }
+.type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-block: var(--space-4); }
+.type-options button { display: flex; align-items: flex-start; gap: var(--space-2); min-height: 66px; padding: 10px; text-align: left; font-size: .9rem; }
+.type-options small { display: block; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.type-options svg { width: 24px; height: 24px; }
+#type-dialog .picker-actions { justify-content: space-between; border-top: 1px solid var(--line); padding-top: var(--space-3); }
 #type-title:focus { outline: none; }
+.link-direction { font-size: .88rem; color: var(--muted); }
+label .small { font-weight: 400; }
 .example-guide { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px 28px; flex-wrap: wrap;
-    padding: 12px clamp(14px, 4vw, 52px); border-top: 1px solid var(--line); background: white; max-height: 42dvh; overflow: auto; }
+    padding: 12px clamp(14px, 4vw, 52px); border-top: 1px solid var(--line); background: var(--panel); max-height: 42dvh; overflow: auto; }
 .guide-copy { flex: 1 1 380px; }
 .guide-copy h2 { margin: 2px 0 3px; }
 #guide-instruction { font-size: .91rem; }
-.graph .object-pictogram { position: absolute; inset: 7px 8px auto auto; width: 19px; height: 19px; color: var(--sql); }
-@media (max-width: 840px) {
-    .trace-status { top: 61px; right: auto; left: 70px; }
-    .guided .trace-status { left: 16px; }
+.graph .object-pictogram { inset: auto 7px 7px auto; width: 17px; height: 17px; color: var(--muted); }
+
+@media (max-width: 900px) {
+    #workspace:has(> .inspector:not([hidden])) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .inspector { max-height: 38dvh; border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 660px) {
-    .panel { padding: 12px; }
-    .editor .topbar { padding: 7px 10px; }
-    .editor #save-status { position: absolute; top: 101%; right: 9px; font-size: .7rem; }
-    .map-legend { max-width: calc(100% - 82px); }
-    .trace-status { top: 76px; }
-    .trace-status button { max-width: 135px; }
+    .editor .topbar { padding: 7px 10px; flex-wrap: wrap; }
+    .editor .topbar .actions { flex: 0 1 auto; flex-wrap: wrap; margin-left: auto; }
+    .editor #save-status { font-size: .72rem; }
+    .editor .topbar #preview-button, .labeled-icon { font-size: .82rem; padding-inline: 8px; }
+    .editor .topbar .labeled-icon svg { display: none; }
+    #project-name { max-width: 23vw; }
+    .canvas-toolbar { padding-inline: 10px; gap: 4px 9px; }
+    #add-menu-toggle { display: inline-block; font-size: .85rem; padding: 4px 8px; }
+    #add-actions { position: absolute; left: 0; top: calc(100% + 5px); z-index: 1; padding: 4px; width: max-content; border: 1px solid var(--line); border-radius: var(--radius-card); }
+    #add-menu-toggle[aria-expanded="false"] + #add-actions { display: none; }
+    #add-actions .labeled-icon { justify-content: flex-start; border-color: transparent; }
+    .trace-status { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; margin-left: 0; }
+    #inspect-trace { max-width: 100%; min-width: 0; text-align: left; }
+    #impact-summary { font-size: .75rem; }
+    #clear-trace { grid-area: 1 / 2; }
+    .guided .inspector { max-height: 26dvh; }
+    .example-guide { padding: 8px 12px; gap: var(--space-2); }
+    #guide-instruction { font-size: .85rem; }
+    .type-options { grid-template-columns: minmax(0, 1fr); }
+    .type-options button { min-height: 50px; }
+    input, textarea, select { font-size: 1rem; }
 }
-@media (max-width: 390px) {
-    .type-options { grid-template-columns: repeat(2, 1fr); }
+@media (pointer: coarse) {
+    .icon-button, .labeled-icon, #add-menu-toggle, .trace-status button, .zoom-bar summary {
+        min-height: 44px;
+    }
+    .icon-button { min-width: 44px; }
 }
 </style>
 </head>
@@ -223,64 +280,73 @@ g[data-link-index]:focus-visible .edge-hit { stroke: #c9c0f54a; }
           <button type="button" id="new-project" disabled>New project</button>
           <button type="button" id="rename-project" disabled>Rename project</button>
           <button type="button" id="open-project" disabled>Open project</button>
-          <button type="button" id="save-project" disabled>Save project</button>
+          <button type="button" id="save-project" disabled>Download project</button>
           <button type="button" id="about-button" disabled>About Branchbeam</button>
         </div>
       </details>
     </div>
     <div class="actions">
       <span id="save-status" class="muted small" role="status">Opening editor…</span>
-      <button type="button" class="icon-button" id="import-button" title="Import T-SQL" aria-label="Import T-SQL" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 13v7h16v-7"/></svg>
+      <button type="button" class="labeled-icon" id="import-button" title="Import T-SQL" aria-label="Import T-SQL" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 13v7h16v-7"/></svg><span>Import T-SQL</span>
       </button>
-      <button type="button" id="preview-button" class="primary" hidden disabled>Export review</button>
+      <button type="button" id="preview-button" class="primary" hidden disabled>Preview review</button>
       <input id="project-file" type="file" accept=".json" hidden>
     </div>
   </header>
   <main id="workspace" aria-label="Lineage workspace">
-    <div id="author-graph" tabindex="0" aria-label="Lineage canvas. Drag blank space to pan or use the arrow keys."></div>
-    <div class="canvas-tools" aria-label="Edit the graph">
-      <button type="button" class="icon-button" id="add-object" aria-label="Add object" title="Add object" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
-      </button>
-      <button type="button" class="icon-button" id="add-link" aria-label="Add link" title="Add link" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-3 1-1a4 4 0 0 1 6 6l-2 2m-1 5-1 1a4 4 0 0 1-6-6l2-2"/></svg>
-      </button>
-    </div>
-    <div class="map-legend" aria-label="Dependency types">
-      <span><i class="sql"></i>From SQL</span>
-      <span><i class="manual"></i>Analyst link</span>
-      <span><i class="gap"></i>Unresolved</span>
-    </div>
-    <div id="trace-status" class="trace-status" hidden>
-      <button type="button" id="inspect-trace"></button>
-      <span id="impact-summary" class="muted small" role="status"></span>
-      <button type="button" class="icon-button" id="clear-trace" aria-label="Clear impact trace" title="Clear impact trace">×</button>
-    </div>
-    <section id="empty-graph" class="empty" aria-labelledby="welcome-title">
-      <h1 id="welcome-title">Start a lineage map</h1>
-      <p>Import T-SQL or add an object to begin</p>
-      <div class="actions">
-        <button type="button" id="start-project" class="primary" disabled>New project</button>
-        <button type="button" id="load-example" disabled>Load Echo Base example</button>
+    <div class="map-stage">
+      <div class="canvas-toolbar">
+        <div class="canvas-tools" aria-label="Edit the graph">
+          <button type="button" id="add-menu-toggle" aria-expanded="false" aria-controls="add-actions">Add</button>
+          <div id="add-actions">
+            <button type="button" class="labeled-icon" id="add-object" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><span>Add object</span>
+            </button>
+            <button type="button" class="labeled-icon" id="add-link" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-5-3 1-1a4 4 0 0 1 6 6l-2 2m-1 5-1 1a4 4 0 0 1-6-6l2-2"/></svg><span>Add link</span>
+            </button>
+          </div>
+        </div>
+        <div class="map-legend" aria-label="Dependency types">
+          <span><i class="sql" aria-hidden="true"></i>From SQL</span>
+          <span><i class="manual" aria-hidden="true"></i>Analyst link</span>
+          <span><i class="gap" aria-hidden="true"></i>Unresolved</span>
+        </div>
+        <div id="trace-status" class="trace-status" hidden>
+          <button type="button" id="inspect-trace"></button>
+          <span id="impact-summary" class="muted small" role="status"></span>
+          <button type="button" id="clear-trace">Clear trace</button>
+        </div>
       </div>
-    </section>
-    <p id="message" class="notice" role="status" hidden></p>
-    <aside id="object-detail" class="inspector" aria-label="Inspection details" hidden>
-      <button type="button" class="icon-button inspector-close" id="close-inspector" aria-label="Close details" title="Close details">×</button>
+      <div class="canvas-frame">
+        <div id="author-graph" tabindex="0" aria-label="Lineage canvas. Drag blank space to pan or use the arrow keys."></div>
+        <section id="empty-graph" class="empty" aria-labelledby="welcome-title">
+          <h1 id="welcome-title">Start a lineage map</h1>
+          <p>Import T-SQL or add an object to begin</p>
+          <div class="actions">
+            <button type="button" id="start-project" class="primary" disabled>New project</button>
+            <button type="button" id="load-example" disabled>Load Echo Base example</button>
+          </div>
+        </section>
+        <p id="message" class="notice" role="status" hidden></p>
+        <div class="zoom-bar" aria-label="Map zoom">
+          <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <details id="zoom-menu" class="menu">
+            <summary aria-label="Zoom and fit"><span id="zoom-percent">100%</span></summary>
+            <div class="menu-items">
+              <button type="button" id="fit-all">Fit all</button>
+              <button type="button" id="zoom-reset">Reset to 100%</button>
+            </div>
+          </details>
+          <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7v14"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <aside id="object-detail" class="inspector" aria-labelledby="inspection-title" hidden>
+      <button type="button" class="icon-button inspector-close" id="close-inspector" aria-label="Close details" title="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div id="inspector-content"></div>
     </aside>
-    <div class="zoom-bar" aria-label="Map zoom">
-      <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-      <details id="zoom-menu" class="menu">
-        <summary aria-label="Zoom and fit"><span id="zoom-percent">100%</span></summary>
-        <div class="menu-items">
-          <button type="button" id="fit-all">Fit all</button>
-          <button type="button" id="zoom-reset">Reset to 100%</button>
-        </div>
-      </details>
-      <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
-    </div>
   </main>
   <aside id="example-guide" class="example-guide" aria-label="Echo Base walkthrough" hidden>
     <div class="guide-copy" aria-live="polite">
@@ -1210,20 +1276,20 @@ SOFTWARE.
     <h2 id="type-title" tabindex="-1" autofocus>Choose an object type</h2>
     <div class="type-options">
       <button type="button" data-kind="measure">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>Measure
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg><span><strong>Measure</strong><small>A metric you calculate or track.</small></span>
       </button>
       <button type="button" data-kind="report">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zm9 0v5h5M8 12h8m-8 4h8"/></svg>Report
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zm9 0v5h5M8 12h8m-8 4h8"/></svg><span><strong>Report</strong><small>A report or dashboard that uses data.</small></span>
       </button>
       <button type="button" data-kind="rule">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 9-9 9-9-9zm-3 9 2 2 4-4"/></svg>Business rule
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 9-9 9-9-9zm-3 9 2 2 4-4"/></svg><span><strong>Business rule</strong><small>A condition that determines an outcome.</small></span>
       </button>
       <button type="button" data-kind="dataset">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12a7 3 0 0 0 14 0V6M5 12a7 3 0 0 0 14 0"/></svg>Dataset
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12a7 3 0 0 0 14 0V6M5 12a7 3 0 0 0 14 0"/></svg><span><strong>Dataset</strong><small>A collection of data you map by hand.</small></span>
       </button>
     </div>
     <div class="actions picker-actions">
-      <div class="actions">
+      <div class="actions" id="picker-project-actions">
         <button type="button" id="picker-import">Import T-SQL</button>
         <button type="button" id="picker-open">Open saved project</button>
       </div>
@@ -1243,9 +1309,10 @@ SOFTWARE.
   <dialog id="link-dialog" aria-labelledby="link-title">
     <form id="link-form">
       <h2 id="link-title">Add link</h2>
+      <p class="link-direction">Source → Dependent object</p>
       <label>Source <select id="link-source" required></select></label>
       <label>Dependent object <select id="link-target" required></select></label>
-      <label>Evidence <textarea id="link-evidence" rows="3" maxlength="1000" required placeholder="Explain how the dependent object uses this source."></textarea></label>
+      <label>Evidence <textarea id="link-evidence" rows="3" maxlength="1000" required aria-describedby="link-evidence-help"></textarea><span id="link-evidence-help" class="muted small">Explain how the dependent object uses this source.</span></label>
       <p class="error" role="alert" hidden></p>
       <div class="actions"><button type="button" id="remove-link" hidden>Remove link</button><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save link</button></div>
     </form>
@@ -1515,7 +1582,7 @@ SOFTWARE.
         table: 'Table', view: 'View', rule: 'Business rule', measure: 'Measure',
         report: 'Report', dataset: 'Dataset', missing: 'Missing source',
     };
-    const origins = { sql: 'From SQL', manual: 'Added by analyst', gap: 'Unresolved' };
+    const origins = { sql: 'From SQL', manual: 'Analyst link', gap: 'Unresolved' };
 
     function element(tag, css, text) {
         const node = document.createElement(tag);
@@ -1650,6 +1717,48 @@ SOFTWARE.
         return { positions, width, height, cardWidth, cardHeight };
     }
 
+    function graphCardNames(nodes) {
+        const names = new Map();
+        const matching = new Map();
+        for (const node of nodes) {
+            if (!['table', 'view', 'missing'].includes(node.kind)) {
+                names.set(node.id, node.label);
+                continue;
+            }
+            const parts = node.label.split('.');
+            const key = parts.at(-1).toLowerCase();
+            if (!matching.has(key)) matching.set(key, []);
+            matching.get(key).push({ id: node.id, parts });
+        }
+        for (const group of matching.values()) {
+            let pending = group;
+            for (let length = 1; pending.length; length++) {
+                const alternatives = new Map();
+                for (const item of pending) {
+                    const key = item.parts.slice(-length).join('.').toLowerCase();
+                    if (!alternatives.has(key)) alternatives.set(key, []);
+                    alternatives.get(key).push(item);
+                }
+                const next = [];
+                for (const items of alternatives.values()) {
+                    for (const { id, parts } of items) {
+                        if (items.length === 1 || parts.length <= length) names.set(id, parts.slice(-length).join('.'));
+                        else next.push({ id, parts });
+                    }
+                }
+                pending = next;
+            }
+        }
+        return names;
+    }
+
+    function graphPath(classes, d) {
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('class', classes);
+        path.setAttribute('d', d);
+        return path;
+    }
+
     function drawGraph(host, graph, { changedId, onSelect, onLink, layout = layoutGraph(graph) } = {}) {
         host.replaceChildren();
         const { positions, width, height } = layout;
@@ -1665,25 +1774,6 @@ SOFTWARE.
         svg.setAttribute('width', width);
         svg.setAttribute('height', height);
         if (!onLink) svg.setAttribute('aria-hidden', 'true');
-        const markerPrefix = 'arrow-' + host.id + '-';
-        const defs = document.createElementNS(namespace, 'defs');
-        for (const origin of Object.keys(origins)) {
-            const marker = document.createElementNS(namespace, 'marker');
-            marker.id = markerPrefix + origin;
-            marker.setAttribute('viewBox', '0 0 10 10');
-            marker.setAttribute('refX', '9');
-            marker.setAttribute('refY', '5');
-            marker.setAttribute('markerWidth', '6');
-            marker.setAttribute('markerHeight', '6');
-            marker.setAttribute('orient', 'auto');
-            const tip = document.createElementNS(namespace, 'path');
-            tip.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z');
-            tip.setAttribute('class', 'arrow ' + origin);
-            marker.append(tip);
-            defs.append(marker);
-        }
-        svg.append(defs);
-
         function ports(endpoint, other) {
             const groups = new Map();
             for (const link of graph.links) {
@@ -1703,24 +1793,24 @@ SOFTWARE.
         for (const [index, link] of graph.links.entries()) {
             const source = positions.get(link.source), target = positions.get(link.target);
             const group = document.createElementNS(namespace, 'g');
-            const path = document.createElementNS(namespace, 'path');
             const x = source.x + cardWidth, y = source.y + outputs.get(link);
-            const endX = target.x, endY = target.y + inputs.get(link);
-            const bend = Math.max(18, (endX - x) / 2);
+            const tip = target.x - 3, endY = target.y + inputs.get(link);
+            const base = tip - 11, stem = base - 5;
+            const bend = Math.max(18, (stem - x) / 2);
             const gutter = Math.max(source.y, target.y) + cardHeight + 19;
-            const d = endX > x
-                ? ['M', x, y, 'C', x + bend, y, endX - bend, endY, endX, endY]
+            const route = stem > x
+                ? ['M', x, y, 'C', x + bend, y, stem - bend, endY, stem, endY]
                 : ['M', x, y, 'C', x + 25, y, x + 25, gutter, x, gutter,
-                    'L', endX, gutter, 'Q', endX - 15, gutter, endX - 15, endY,
-                    'L', endX, endY];
-            path.setAttribute('d', d.join(' '));
-            path.setAttribute('class', 'edge ' + link.origin);
-            path.setAttribute('marker-end', 'url(#' + markerPrefix + link.origin + ')');
-            group.append(path);
+                    'L', stem, gutter, 'Q', stem - 15, gutter, stem - 15, endY, 'L', stem, endY];
+            const d = route.join(' ');
+            const shaft = d + ' H ' + base;
+            const head = ['M', base, endY - 4, 'L', tip, endY, 'L', base, endY + 4, 'Z'].join(' ');
+            group.classList.add('dependency', link.origin);
+            if (onLink) group.append(graphPath('edge-casing', shaft), graphPath('edge-separator', shaft));
+            group.append(graphPath('edge', d), graphPath('edge-stem', `M ${stem - .4} ${endY} H ${base + .25}`),
+                graphPath('arrow', head));
             if (onLink) {
-                const hit = document.createElementNS(namespace, 'path');
-                hit.setAttribute('d', d.join(' '));
-                hit.setAttribute('class', 'edge-hit');
+                const hit = graphPath('edge-hit', d + ' H ' + tip);
                 const title = nodeById.get(link.source).label + ' → ' + nodeById.get(link.target).label;
                 group.dataset.linkIndex = index;
                 group.setAttribute('role', 'button');
@@ -1733,23 +1823,25 @@ SOFTWARE.
                     event.preventDefault();
                     onLink(index, event);
                 });
-                edges.set(index, { group, path });
+                edges.set(index, { group });
             }
             svg.append(group);
         }
         canvas.append(svg);
 
+        const cardNames = graphCardNames(graph.nodes);
         for (const node of graph.nodes) {
             const { x, y } = positions.get(node.id);
             const card = element(onSelect ? 'button' : 'div', 'card kind-' + node.kind);
-            const sqlName = ['table', 'view', 'missing'].includes(node.kind) ? node.label.lastIndexOf('.') : -1;
             card.style.left = x + 'px';
             card.style.top = y + 'px';
             card.title = node.label;
             if (node.id === changedId) card.classList.add('changed');
             const caption = element('span', 'card-kind');
-            caption.append(element('span', '', kinds[node.kind] || 'Object'));
-            card.append(caption, element('span', 'card-name', node.label.slice(sqlName + 1)));
+            caption.append(element('span', '', kinds[node.kind] || 'Object'), element('span', 'change-label', 'Changed'));
+            const name = element('span', 'card-name', cardNames.get(node.id));
+            name.setAttribute('translate', 'no');
+            card.append(name, caption);
             if (onSelect) {
                 card.type = 'button';
                 card.dataset.objectId = node.id;
@@ -1773,7 +1865,9 @@ SOFTWARE.
     function renderReview(host, review) {
         const byId = new Map(review.nodes.map(node => [node.id, node]));
         const changed = byId.get(review.changedId);
-        host.replaceChildren(element('h1', '', changed.label), element('p', 'summary', review.summary));
+        const proposal = element('section', 'review-section proposal');
+        proposal.append(element('h2', '', 'Proposed change'), element('p', 'summary', review.summary));
+        host.replaceChildren(element('h1', '', changed.label), proposal);
         const impact = element('section', 'review-section');
         impact.append(element('h2', '', 'Reports to review'));
         if (review.reports.length) {
@@ -1785,15 +1879,28 @@ SOFTWARE.
         }
         const gaps = review.nodes.filter(node => node.kind === 'missing' || node.incomplete);
         if (gaps.length) {
-            const alert = element('p', 'gap-notice', 'Verify incomplete dependencies for ' +
-                gaps.map(node => node.label).join(', ') + '.');
-            impact.append(alert);
+            const checks = element('section', 'gap-notice');
+            const list = element('ul', 'gap-list');
+            for (const node of gaps) list.append(element('li', '', node.label));
+            checks.append(element('h2', '', 'Dependencies to verify'), list);
+            impact.append(checks);
         }
         host.append(impact, element('p', 'muted small',
             'This review covers dependencies from the imported SQL and links recorded by the analyst.'));
+        const lineage = element('section', 'review-section');
+        const legend = element('div', 'map-legend');
+        legend.setAttribute('aria-label', 'Dependency types');
+        for (const [origin, label] of Object.entries(origins)) {
+            const item = element('span');
+            const sample = element('i', origin);
+            sample.setAttribute('aria-hidden', 'true');
+            item.append(sample, label);
+            legend.append(item);
+        }
         const diagram = element('div', 'review-diagram');
         diagram.id = host.id + '-diagram';
-        host.append(diagram);
+        lineage.append(element('h2', '', 'Lineage'), legend, diagram);
+        host.append(lineage);
         drawGraph(diagram, review, { changedId: review.changedId });
         const evidence = element('section', 'review-section');
         evidence.append(element('h2', '', 'Dependency evidence'));
@@ -1815,13 +1922,13 @@ SOFTWARE.
 })();
 </script>
   <script>
-/* Map navigation and inspector positioning, independent of the project data. */
+/* Map navigation, independent of the project data. */
 (() => {
     'use strict';
     const $ = id => document.getElementById(id);
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-    function setupLineUpCanvas(onBlank, onCamera) {
+    function setupLineUpCanvas(onBlank) {
         const host = $('author-graph');
         const menu = $('zoom-menu');
         let scene, layout, drag;
@@ -1831,7 +1938,6 @@ SOFTWARE.
         function apply() {
             if (scene) scene.canvas.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + zoom + ')';
             $('zoom-percent').textContent = Number((zoom * 100).toFixed(1)) + '%';
-            onCamera();
         }
 
         function setScene(next, nextLayout) {
@@ -1857,17 +1963,13 @@ SOFTWARE.
                 bounds.bottom = Math.max(bounds.bottom, point.y + layout.cardHeight);
             }
             const width = host.clientWidth, height = host.clientHeight;
-            const panel = $('object-detail');
-            const narrow = width <= 600;
-            const insetTop = narrow ? Math.min(118, height * .2) : 0;
-            const insetBottom = narrow && !panel.hidden ? panel.offsetHeight + 70 : 0;
-            const visibleHeight = Math.max(height * .25, height - insetTop - insetBottom);
+            const visibleHeight = Math.max(1, height - Math.min(62, height * .18));
             const padX = Math.min(104, width * .08), padY = Math.min(100, visibleHeight * .18);
             zoom = Math.min(1, (width - padX * 2) / (bounds.right - bounds.left),
                 (visibleHeight - padY * 2) / (bounds.bottom - bounds.top));
             if (!focused?.length) fullFit = zoom;
             x = width / 2 - zoom * (bounds.left + bounds.right) / 2;
-            y = insetTop + visibleHeight / 2 - zoom * (bounds.top + bounds.bottom) / 2;
+            y = visibleHeight / 2 - zoom * (bounds.top + bounds.bottom) / 2;
             apply();
         }
 
@@ -1884,43 +1986,6 @@ SOFTWARE.
             const bounds = host.getBoundingClientRect();
             return { x: (event.clientX - bounds.left - x) / zoom,
                 y: (event.clientY - bounds.top - y) / zoom };
-        }
-
-        function anchorRect(world) {
-            const bounds = host.getBoundingClientRect();
-            const left = bounds.left + x + world.x * zoom;
-            const top = bounds.top + y + world.y * zoom;
-            return { left, right: left, top, bottom: top };
-        }
-
-        function placeInspector(panel, anchor) {
-            if (panel.hidden) return;
-            const bounds = host.getBoundingClientRect(), panelWidth = panel.offsetWidth;
-            const panelHeight = panel.offsetHeight, margin = 12, gap = 14;
-            const w = bounds.width, h = bounds.height;
-            const right = Math.max(margin, w - panelWidth - margin);
-            const zoomTop = $('zoom-menu').parentElement.getBoundingClientRect().top - bounds.top;
-            const bottom = Math.max(margin, Math.min(h - panelHeight - margin, zoomTop - panelHeight - gap));
-            let left = right, top = bottom;
-            const inView = anchor && anchor.right >= bounds.left && anchor.left <= bounds.right &&
-                anchor.bottom >= bounds.top && anchor.top <= bounds.bottom;
-            if (inView && w > 600) {
-                const a = { left: anchor.left - bounds.left, right: anchor.right - bounds.left,
-                    top: anchor.top - bounds.top, bottom: anchor.bottom - bounds.top };
-                const trial = [
-                    [a.right + gap, a.bottom + gap],
-                    [a.left - panelWidth - gap, a.bottom + gap],
-                    [a.right + gap, a.top - panelHeight - gap],
-                    [a.left - panelWidth - gap, a.top - panelHeight - gap],
-                    [a.right + gap, clamp(a.top, margin, bottom)],
-                    [a.left - panelWidth - gap, clamp(a.top, margin, bottom)],
-                    [clamp(a.left, margin, right), a.bottom + gap],
-                    [clamp(a.left, margin, right), a.top - panelHeight - gap],
-                ].find(([l, t]) => l >= margin && l <= right && t >= margin && t <= bottom);
-                if (trial) [left, top] = trial;
-            }
-            panel.style.left = left + 'px';
-            panel.style.top = top + 'px';
         }
 
         function stopDrag() {
@@ -2020,8 +2085,7 @@ SOFTWARE.
         $('zoom-out').addEventListener('click', () => zoomAt(zoom / 1.2));
         $('zoom-reset').addEventListener('click', () => { menu.open = false; zoomAt(1); });
         $('fit-all').addEventListener('click', () => { menu.open = false; fit(); });
-        new ResizeObserver(onCamera).observe(host);
-        return { setScene, fit, point, anchorRect, placeInspector };
+        return { setScene, fit };
     }
 
     window.setupLineUpCanvas = setupLineUpCanvas;
@@ -2102,8 +2166,7 @@ SOFTWARE.
     let inspection = null, editingNode = null, editingLink = null, preview = null;
     let guideIndex = null, examplePreviewed = false;
     let current = { nodes: [], links: [] }, layout, scene, graphKey, scope;
-    const canvas = window.setupLineUpCanvas(() => selectObject(null), positionInspector);
-    new ResizeObserver(positionInspector).observe($('object-detail'));
+    const canvas = window.setupLineUpCanvas(() => selectObject(null));
     let busy = false, ready = false;
 
     function loadReview(review) {
@@ -2176,7 +2239,7 @@ SOFTWARE.
         $('load-example').disabled = disabled;
         $('preview-button').hidden = !scope || guided;
         $('preview-button').disabled = disabled || !state.summary.trim();
-        $('preview-button').title = state.summary.trim() ? '' : 'Enter a proposed change to export this review';
+        $('preview-button').title = state.summary.trim() ? '' : 'Enter a proposed change to preview this review';
         $('clear-trace').disabled = disabled;
         $('guide-preview').disabled = disabled || !scope || !state.summary.trim();
         $('guide-next').disabled = disabled ||
@@ -2228,16 +2291,6 @@ SOFTWARE.
         return button;
     }
 
-    function positionInspector() {
-        const panel = $('object-detail');
-        if (!inspection || panel.hidden) return;
-        const anchor = inspection.type === 'node'
-            ? scene.cards.get(inspection.id)?.getBoundingClientRect()
-            : inspection.point ? canvas.anchorRect(inspection.point)
-                : scene.edges.get(current.links.findIndex(item => linkKey(item) === inspection.id))?.path.getBoundingClientRect();
-        canvas.placeInspector(panel, anchor);
-    }
-
     function markGraph() {
         if (!scene) return;
         const visible = scope && new Set(scope.nodes.map(node => node.id));
@@ -2247,10 +2300,10 @@ SOFTWARE.
             card.classList.toggle('changed', scope?.changedId === id);
             card.classList.toggle('subdued', Boolean(visible && !visible.has(id)));
         }
-        for (const [index, { group, path }] of scene.edges) {
+        for (const [index, { group }] of scene.edges) {
             const link = current.links[index];
             group.setAttribute('aria-pressed', String(inspection?.type === 'link' && linkKey(link) === inspection.id));
-            path.classList.toggle('subdued', Boolean(activeLinks && !activeLinks.has(link)));
+            group.classList.toggle('subdued', Boolean(activeLinks && !activeLinks.has(link)));
         }
     }
 
@@ -2263,8 +2316,7 @@ SOFTWARE.
 
     function selectLink(index, event) {
         const clicked = event.type === 'click' && event.detail;
-        inspection = { type: 'link', id: linkKey(current.links[index]),
-            point: clicked ? canvas.point(event) : null };
+        inspection = { type: 'link', id: linkKey(current.links[index]) };
         markGraph();
         renderInspector();
         if (!clicked) $('close-inspector').focus({ preventScroll: true });
@@ -2272,7 +2324,10 @@ SOFTWARE.
 
     function startTrace(id) {
         inspection = { type: 'node', id };
-        act(() => commit({ ...state, changedId: id }), { after: () => $('change-summary')?.focus({ preventScroll: true }) });
+        act(() => commit({ ...state, changedId: id }), {
+            fit: guideIndex !== null && $('author-graph').clientWidth <= 600,
+            after: () => $('change-summary')?.focus({ preventScroll: true }),
+        });
     }
 
     function renderInspector() {
@@ -2288,21 +2343,23 @@ SOFTWARE.
         const labels = new Map(current.nodes.map(item => [item.id, item.label]));
         const actions = element('div', 'actions');
         if (link) {
-            details.append(element('p', 'inspection-kind', origins[link.origin]),
-                element('h2', '', labels.get(link.source) + ' → ' + labels.get(link.target)),
+            const heading = element('h2', '', labels.get(link.source) + ' → ' + labels.get(link.target));
+            heading.id = 'inspection-title';
+            details.append(heading, element('p', 'inspection-kind', origins[link.origin]),
                 element('p', 'summary inspection-section', link.evidence));
             if (link.id && guideIndex === null) actions.append(action('Edit evidence', () => openLink(link.id)));
         } else {
-            details.append(element('p', 'inspection-kind', kinds[node.kind] || 'Object'),
-                element('h2', '', node.label));
+            const heading = element('h2', '', node.label);
+            heading.id = 'inspection-title';
+            details.append(heading, element('p', 'inspection-kind', kinds[node.kind] || 'Object'));
             if (node.description) details.append(element('p', 'summary', node.description));
             if (node.kind === 'missing') {
                 const references = current.links.filter(item => item.source === node.id).map(item => labels.get(item.target));
                 details.append(element('p', 'gap-notice small', references.length
-                    ? 'Referenced by ' + [...new Set(references)].join(', ') + '. The definition is missing.'
+                    ? 'Missing definition. Referenced by ' + [...new Set(references)].join(', ') + '.'
                     : 'This object definition is missing.'));
                 if (!node.id.startsWith('manual:'))
-                    actions.append(action('Import definition', () => show($('import-dialog'))));
+                    actions.append(action('Import definition', () => show($('import-dialog')), 'primary'));
             } else if (node.incomplete) {
                 details.append(element('p', 'gap-notice small', 'Some SQL dependencies still need verification.'));
             }
@@ -2322,13 +2379,13 @@ SOFTWARE.
                 });
                 field.append(input);
                 details.append(field);
-                actions.append(action('Clear trace', clearTrace));
             } else if (node.kind !== 'missing' && (guideIndex === null || (guideIndex >= example.changeStep && node.id === example.rule))) {
                 actions.append(action('Trace impact', () => startTrace(node.id), 'primary'));
             }
             if (guideIndex === null && manualKinds.has(node.kind))
                 actions.append(action('Edit object', () => openObject(node.kind, node)));
 
+            if (actions.childElementCount) details.append(actions);
             const connections = element('div', 'inspection-section connection-groups');
             for (const [end, other, label] of [['target', 'source', 'Upstream'], ['source', 'target', 'Downstream']]) {
                 const links = current.links.filter(item => item[end] === node.id);
@@ -2340,9 +2397,8 @@ SOFTWARE.
             }
             if (connections.childElementCount) details.append(connections);
         }
-        if (actions.childElementCount) details.append(actions);
+        if (link && actions.childElementCount) details.append(actions);
         controls();
-        positionInspector();
     }
 
     function clearTrace() {
@@ -2417,7 +2473,7 @@ SOFTWARE.
             if (message) note(message);
             if (dialog) dialog.close();
             $('save-status').textContent = guideIndex !== null ? 'Example session'
-                : adapter.persistent ? 'Saved in browser' : 'Save a project file to keep changes';
+                : adapter.persistent ? 'Saved in browser' : 'Download the project to keep changes';
             succeeded = true;
         } catch (error) {
             note(error.message, true, dialog);
@@ -2511,8 +2567,27 @@ SOFTWARE.
     for (const dialog of document.querySelectorAll('dialog'))
         dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
     $('import-button').addEventListener('click', () => show($('import-dialog')));
-    const picker = $('type-dialog');
-    for (const id of ['start-project', 'add-object']) $(id).addEventListener('click', () => show(picker));
+    const picker = $('type-dialog'), addMenu = $('add-menu-toggle');
+    function showPicker(withProjectActions) {
+        $('picker-project-actions').hidden = !withProjectActions;
+        show(picker);
+    }
+    function closeAddMenu() {
+        addMenu.setAttribute('aria-expanded', 'false');
+    }
+    function restoreAddMenuFocus() {
+        if (addMenu.getAttribute('aria-expanded') !== 'true') return;
+        closeAddMenu();
+        addMenu.focus({ preventScroll: true });
+    }
+    addMenu.addEventListener('click', () => {
+        addMenu.setAttribute('aria-expanded', String(addMenu.getAttribute('aria-expanded') === 'false'));
+    });
+    $('start-project').addEventListener('click', () => showPicker(true));
+    $('add-object').addEventListener('click', () => {
+        restoreAddMenuFocus();
+        showPicker(false);
+    });
     for (const button of picker.querySelectorAll('[data-kind]')) button.addEventListener('click', () => {
         picker.close();
         openObject(button.dataset.kind);
@@ -2529,7 +2604,10 @@ SOFTWARE.
         picker.close();
         $('project-file').click();
     });
-    $('add-link').addEventListener('click', () => openLink());
+    $('add-link').addEventListener('click', () => {
+        restoreAddMenuFocus();
+        openLink();
+    });
     $('about-button').addEventListener('click', () => show($('about-dialog')));
     $('inspect-trace').addEventListener('click', () => selectObject(state.changedId, true));
     $('clear-trace').addEventListener('click', clearTrace);
@@ -2537,6 +2615,7 @@ SOFTWARE.
     const menus = [...document.querySelectorAll('details.menu')];
     document.addEventListener('click', event => {
         for (const menu of menus) if (!menu.contains(event.target) || event.target.closest('button')) menu.open = false;
+        if (!event.target.closest('.canvas-tools')) closeAddMenu();
     });
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
@@ -2544,6 +2623,9 @@ SOFTWARE.
         if (open) {
             open.open = false;
             open.querySelector('summary').focus();
+        } else if (addMenu.getAttribute('aria-expanded') === 'true' && addMenu.getClientRects().length) {
+            closeAddMenu();
+            addMenu.focus();
         } else resetInspection();
     });
     $('open-project').addEventListener('click', () => $('project-file').click());
@@ -2564,12 +2646,12 @@ SOFTWARE.
     }, { message: 'Editable project downloaded.' }));
     $('new-project').addEventListener('click', () => {
         if ((graph().nodes.length || state.summary) &&
-            !window.confirm('Start a new project? Save your current project first if you need it.')) return;
+            !window.confirm('Start a new project? Download your current project first if you need it.')) return;
         act(async () => {
             syncProject(await adapter.request('/api/new', { name: 'Untitled project' }));
             guideIndex = null;
             inspection = null;
-        }, { fit: true, after: () => show(picker) });
+        }, { fit: true, after: () => showPicker(true) });
     });
     $('rename-project').addEventListener('click', () => {
         $('rename-name').value = $('project-name').textContent;
@@ -2677,7 +2759,7 @@ SOFTWARE.
         syncProject(payload);
         ready = true;
         render({ fit: true });
-        $('save-status').textContent = adapter.persistent ? 'Saved in browser' : 'Save a project file to keep changes';
+        $('save-status').textContent = adapter.persistent ? 'Saved in browser' : 'Download the project to keep changes';
     }).catch(error => note(error.message, true));
 })();
 </script>

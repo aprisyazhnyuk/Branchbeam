@@ -73,7 +73,8 @@ test('Branchbeam reopens the editable review and exports only the focused Echo B
     const { evaluate } = await openEditor(send, directory);
     assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#project-menu, #save-status, #import-button, .canvas-tools'), node => node.getClientRects().length)"), [0, 0, 0, 0]);
     await click(evaluate, 'start-project');
-    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#type-dialog [data-kind]'), button => button.textContent.trim())"), ['Measure', 'Report', 'Business rule', 'Dataset']);
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#type-dialog [data-kind] strong'), label => label.textContent)"), ['Measure', 'Report', 'Business rule', 'Dataset']);
+    assert.equal(await evaluate("document.querySelectorAll('#type-dialog [data-kind] small').length"), 4);
     await chooseType(evaluate, 'dataset');
     assert.equal(await evaluate("document.getElementById('edit-description').hidden"), true);
     await click(evaluate, 'back-to-types');
@@ -142,6 +143,10 @@ test('Branchbeam reopens the editable review and exports only the focused Echo B
 
     const reader = await openLocalPage(send, directory, pathToFileURL(exported));
     assert.deepEqual(await reader.evaluate("Array.from(document.querySelectorAll('.report-list li'), node => node.textContent)"), [report]);
+    assert.deepEqual(await reader.evaluate("Array.from(document.querySelectorAll('#review-content h2'), heading => heading.textContent)"),
+      ['Proposed change', 'Reports to review', 'Dependencies to verify', 'Lineage', 'Dependency evidence']);
+    assert.deepEqual(await reader.evaluate("Array.from(document.querySelectorAll('.map-legend span'), label => label.textContent)"),
+      ['From SQL', 'Analyst link', 'Unresolved']);
     assert.match(await reader.evaluate("document.querySelector('.gap-notice').textContent"), /BoardingLog/);
     assert.equal(await reader.evaluate("document.querySelectorAll('#review-content input, #review-content button').length"), 0);
     assert.ok(await reader.evaluate("document.querySelector('.origin.sql') !== null && document.querySelector('.origin.gap') !== null"));
@@ -153,6 +158,7 @@ test('Branchbeam reopens the editable review and exports only the focused Echo B
 test('a new project starts with the named object and restores it on reload', () => withChrome(async (send, directory) => {
   const { page, evaluate } = await openEditor(send, directory);
   await click(evaluate, 'start-project');
+  assert.ok(await evaluate("document.getElementById('picker-project-actions').getClientRects().length"));
   await chooseType(evaluate, 'report');
   assert.equal(await evaluate("document.getElementById('object-title').textContent"), 'Add report');
   await submit(evaluate, 'object-form', { 'object-name': 'Monthly operating review' });
@@ -161,6 +167,13 @@ test('a new project starts with the named object and restores it on reload', () 
   assert.equal(await evaluate("document.getElementById('project-name').textContent"), 'Untitled project');
   await page('Page.reload');
   await waitFor(() => evaluate("document.querySelector('.card')?.title === 'Monthly operating review'"), 'the autosaved report');
+  await page('Emulation.setDeviceMetricsOverride', { width: 320, height: 740, deviceScaleFactor: 1, mobile: true });
+  await click(evaluate, 'add-menu-toggle');
+  assert.ok(await evaluate("document.getElementById('add-object').getClientRects().length"));
+  await click(evaluate, 'add-object');
+  assert.equal(await evaluate("document.getElementById('picker-project-actions').hidden"), true);
+  await closePicker(evaluate);
+  assert.equal(await evaluate('document.activeElement.id'), 'add-menu-toggle');
 }));
 
 test('the full-screen Echo Base canvas keeps layout, inspection and impact independent', () => withChrome(async (send, directory) => {
@@ -185,6 +198,7 @@ test('the full-screen Echo Base canvas keeps layout, inspection and impact indep
   assert.equal(await evaluate("document.querySelectorAll('.kind-missing').length"), 0);
   await evaluate("Array.from(document.querySelectorAll('[data-link-index]')).find(edge => edge.getAttribute('aria-label').includes('FuelChecks')).dispatchEvent(new MouseEvent('click'))");
   assert.match(await evaluate("document.getElementById('inspector-content').textContent"), /supplies fueled/);
+  assert.ok(await evaluate("document.getElementById('author-graph').getBoundingClientRect().bottom <= document.getElementById('object-detail').getBoundingClientRect().top"));
   await page('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await click(evaluate, 'guide-next');
   assert.equal(await evaluate("document.getElementById('guide-next').disabled"), true);
@@ -207,8 +221,7 @@ test('the full-screen Echo Base canvas keeps layout, inspection and impact indep
   assert.ok(rank('DepartureChecks') < rank('Departure eligibility'));
   assert.equal(rank('Departure eligibility'), rank('Hangar Inventory'));
   assert.ok(rank('Departure eligibility') < rank(report));
-  const viewport = await evaluate("document.getElementById('author-graph').getBoundingClientRect().height");
-  assert.ok(viewport > 800);
+  assert.ok(await evaluate("document.getElementById('author-graph').getBoundingClientRect().height / window.innerHeight > .85"));
   const transform = "document.querySelector('.graph-world').style.transform";
   const before = await evaluate(transform);
   await click(evaluate, 'zoom-in');
@@ -224,8 +237,19 @@ test('the full-screen Echo Base canvas keeps layout, inspection and impact indep
     ['Fit all', 'Reset to 100%']);
   await click(evaluate, 'fit-all');
   assert.equal(await evaluate(transform), before);
-  await evaluate("Array.from(document.querySelectorAll('[data-link-index]')).find(edge => edge.getAttribute('aria-label').includes('Transports ready to depart → Echo Base Evacuation Board')).dispatchEvent(new MouseEvent('click'))");
+  const edge = "Array.from(document.querySelectorAll('[data-link-index]')).find(edge => edge.getAttribute('aria-label').includes('Transports ready to depart → Echo Base Evacuation Board'))";
+  const arrowGeometry = edge + ".querySelector('.arrow').getAttribute('d')";
+  const head = await evaluate(arrowGeometry);
+  const points = head.match(/-?[\d.]+/g).map(Number);
+  assert.equal(points[2] - points[0], 11);
+  assert.equal(points[5] - points[1], 8);
+  assert.equal(await evaluate(edge + ".querySelector('.edge-stem').getAttribute('d').split(' ').at(-1) - " + points[0]), .25);
+  assert.equal(await evaluate('getComputedStyle(' + edge + ".querySelector('.edge')).strokeWidth"), '2.25px');
+  await evaluate(edge + ".dispatchEvent(new MouseEvent('click'))");
+  assert.equal(await evaluate(arrowGeometry), head);
+  assert.equal(await evaluate('getComputedStyle(' + edge + ".querySelector('.edge')).strokeWidth"), '3.5px');
   assert.match(await evaluate("document.getElementById('inspector-content').textContent"), /displays this measure/);
+  assert.ok(await evaluate("document.getElementById('author-graph').getBoundingClientRect().right <= document.getElementById('object-detail').getBoundingClientRect().left"));
   assert.equal(await evaluate("document.querySelector('.card.changed').title"), 'Departure eligibility');
   assert.deepEqual(await evaluate(positions), initial);
   await click(evaluate, 'close-inspector');
@@ -238,6 +262,8 @@ test('the full-screen Echo Base canvas keeps layout, inspection and impact indep
   await click(evaluate, 'preview-button');
   await waitFor(() => evaluate("document.getElementById('preview-dialog').open"), 'the sample preview');
   assert.equal(await evaluate("document.querySelector('#preview-content .report-list li').textContent"), report);
+  assert.ok(await evaluate("(() => { const preview = document.getElementById('preview-dialog'); return preview.scrollWidth <= preview.clientWidth; })()"));
+  assert.ok(await evaluate("(() => { const graph = document.querySelector('#preview-content .graph-scroll'); return graph.scrollWidth > graph.clientWidth; })()"));
   await page('Page.reload');
   await waitFor(() => evaluate("document.getElementById('start-project')?.disabled === false"), 'the start screen');
   assert.equal(await evaluate("document.getElementById('empty-graph').hidden"), false);

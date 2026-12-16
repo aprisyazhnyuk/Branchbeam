@@ -5,7 +5,7 @@
         table: 'Table', view: 'View', rule: 'Business rule', measure: 'Measure',
         report: 'Report', dataset: 'Dataset', missing: 'Missing source',
     };
-    const origins = { sql: 'From SQL', manual: 'Added by analyst', gap: 'Unresolved' };
+    const origins = { sql: 'From SQL', manual: 'Analyst link', gap: 'Unresolved' };
 
     function element(tag, css, text) {
         const node = document.createElement(tag);
@@ -140,6 +140,48 @@
         return { positions, width, height, cardWidth, cardHeight };
     }
 
+    function graphCardNames(nodes) {
+        const names = new Map();
+        const matching = new Map();
+        for (const node of nodes) {
+            if (!['table', 'view', 'missing'].includes(node.kind)) {
+                names.set(node.id, node.label);
+                continue;
+            }
+            const parts = node.label.split('.');
+            const key = parts.at(-1).toLowerCase();
+            if (!matching.has(key)) matching.set(key, []);
+            matching.get(key).push({ id: node.id, parts });
+        }
+        for (const group of matching.values()) {
+            let pending = group;
+            for (let length = 1; pending.length; length++) {
+                const alternatives = new Map();
+                for (const item of pending) {
+                    const key = item.parts.slice(-length).join('.').toLowerCase();
+                    if (!alternatives.has(key)) alternatives.set(key, []);
+                    alternatives.get(key).push(item);
+                }
+                const next = [];
+                for (const items of alternatives.values()) {
+                    for (const { id, parts } of items) {
+                        if (items.length === 1 || parts.length <= length) names.set(id, parts.slice(-length).join('.'));
+                        else next.push({ id, parts });
+                    }
+                }
+                pending = next;
+            }
+        }
+        return names;
+    }
+
+    function graphPath(classes, d) {
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('class', classes);
+        path.setAttribute('d', d);
+        return path;
+    }
+
     function drawGraph(host, graph, { changedId, onSelect, onLink, layout = layoutGraph(graph) } = {}) {
         host.replaceChildren();
         const { positions, width, height } = layout;
@@ -155,25 +197,6 @@
         svg.setAttribute('width', width);
         svg.setAttribute('height', height);
         if (!onLink) svg.setAttribute('aria-hidden', 'true');
-        const markerPrefix = 'arrow-' + host.id + '-';
-        const defs = document.createElementNS(namespace, 'defs');
-        for (const origin of Object.keys(origins)) {
-            const marker = document.createElementNS(namespace, 'marker');
-            marker.id = markerPrefix + origin;
-            marker.setAttribute('viewBox', '0 0 10 10');
-            marker.setAttribute('refX', '9');
-            marker.setAttribute('refY', '5');
-            marker.setAttribute('markerWidth', '6');
-            marker.setAttribute('markerHeight', '6');
-            marker.setAttribute('orient', 'auto');
-            const tip = document.createElementNS(namespace, 'path');
-            tip.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z');
-            tip.setAttribute('class', 'arrow ' + origin);
-            marker.append(tip);
-            defs.append(marker);
-        }
-        svg.append(defs);
-
         function ports(endpoint, other) {
             const groups = new Map();
             for (const link of graph.links) {
@@ -193,24 +216,24 @@
         for (const [index, link] of graph.links.entries()) {
             const source = positions.get(link.source), target = positions.get(link.target);
             const group = document.createElementNS(namespace, 'g');
-            const path = document.createElementNS(namespace, 'path');
             const x = source.x + cardWidth, y = source.y + outputs.get(link);
-            const endX = target.x, endY = target.y + inputs.get(link);
-            const bend = Math.max(18, (endX - x) / 2);
+            const tip = target.x - 3, endY = target.y + inputs.get(link);
+            const base = tip - 11, stem = base - 5;
+            const bend = Math.max(18, (stem - x) / 2);
             const gutter = Math.max(source.y, target.y) + cardHeight + 19;
-            const d = endX > x
-                ? ['M', x, y, 'C', x + bend, y, endX - bend, endY, endX, endY]
+            const route = stem > x
+                ? ['M', x, y, 'C', x + bend, y, stem - bend, endY, stem, endY]
                 : ['M', x, y, 'C', x + 25, y, x + 25, gutter, x, gutter,
-                    'L', endX, gutter, 'Q', endX - 15, gutter, endX - 15, endY,
-                    'L', endX, endY];
-            path.setAttribute('d', d.join(' '));
-            path.setAttribute('class', 'edge ' + link.origin);
-            path.setAttribute('marker-end', 'url(#' + markerPrefix + link.origin + ')');
-            group.append(path);
+                    'L', stem, gutter, 'Q', stem - 15, gutter, stem - 15, endY, 'L', stem, endY];
+            const d = route.join(' ');
+            const shaft = d + ' H ' + base;
+            const head = ['M', base, endY - 4, 'L', tip, endY, 'L', base, endY + 4, 'Z'].join(' ');
+            group.classList.add('dependency', link.origin);
+            if (onLink) group.append(graphPath('edge-casing', shaft), graphPath('edge-separator', shaft));
+            group.append(graphPath('edge', d), graphPath('edge-stem', `M ${stem - .4} ${endY} H ${base + .25}`),
+                graphPath('arrow', head));
             if (onLink) {
-                const hit = document.createElementNS(namespace, 'path');
-                hit.setAttribute('d', d.join(' '));
-                hit.setAttribute('class', 'edge-hit');
+                const hit = graphPath('edge-hit', d + ' H ' + tip);
                 const title = nodeById.get(link.source).label + ' → ' + nodeById.get(link.target).label;
                 group.dataset.linkIndex = index;
                 group.setAttribute('role', 'button');
@@ -223,23 +246,25 @@
                     event.preventDefault();
                     onLink(index, event);
                 });
-                edges.set(index, { group, path });
+                edges.set(index, { group });
             }
             svg.append(group);
         }
         canvas.append(svg);
 
+        const cardNames = graphCardNames(graph.nodes);
         for (const node of graph.nodes) {
             const { x, y } = positions.get(node.id);
             const card = element(onSelect ? 'button' : 'div', 'card kind-' + node.kind);
-            const sqlName = ['table', 'view', 'missing'].includes(node.kind) ? node.label.lastIndexOf('.') : -1;
             card.style.left = x + 'px';
             card.style.top = y + 'px';
             card.title = node.label;
             if (node.id === changedId) card.classList.add('changed');
             const caption = element('span', 'card-kind');
-            caption.append(element('span', '', kinds[node.kind] || 'Object'));
-            card.append(caption, element('span', 'card-name', node.label.slice(sqlName + 1)));
+            caption.append(element('span', '', kinds[node.kind] || 'Object'), element('span', 'change-label', 'Changed'));
+            const name = element('span', 'card-name', cardNames.get(node.id));
+            name.setAttribute('translate', 'no');
+            card.append(name, caption);
             if (onSelect) {
                 card.type = 'button';
                 card.dataset.objectId = node.id;
@@ -263,7 +288,9 @@
     function renderReview(host, review) {
         const byId = new Map(review.nodes.map(node => [node.id, node]));
         const changed = byId.get(review.changedId);
-        host.replaceChildren(element('h1', '', changed.label), element('p', 'summary', review.summary));
+        const proposal = element('section', 'review-section proposal');
+        proposal.append(element('h2', '', 'Proposed change'), element('p', 'summary', review.summary));
+        host.replaceChildren(element('h1', '', changed.label), proposal);
         const impact = element('section', 'review-section');
         impact.append(element('h2', '', 'Reports to review'));
         if (review.reports.length) {
@@ -275,15 +302,28 @@
         }
         const gaps = review.nodes.filter(node => node.kind === 'missing' || node.incomplete);
         if (gaps.length) {
-            const alert = element('p', 'gap-notice', 'Verify incomplete dependencies for ' +
-                gaps.map(node => node.label).join(', ') + '.');
-            impact.append(alert);
+            const checks = element('section', 'gap-notice');
+            const list = element('ul', 'gap-list');
+            for (const node of gaps) list.append(element('li', '', node.label));
+            checks.append(element('h2', '', 'Dependencies to verify'), list);
+            impact.append(checks);
         }
         host.append(impact, element('p', 'muted small',
             'This review covers dependencies from the imported SQL and links recorded by the analyst.'));
+        const lineage = element('section', 'review-section');
+        const legend = element('div', 'map-legend');
+        legend.setAttribute('aria-label', 'Dependency types');
+        for (const [origin, label] of Object.entries(origins)) {
+            const item = element('span');
+            const sample = element('i', origin);
+            sample.setAttribute('aria-hidden', 'true');
+            item.append(sample, label);
+            legend.append(item);
+        }
         const diagram = element('div', 'review-diagram');
         diagram.id = host.id + '-diagram';
-        host.append(diagram);
+        lineage.append(element('h2', '', 'Lineage'), legend, diagram);
+        host.append(lineage);
         drawGraph(diagram, review, { changedId: review.changedId });
         const evidence = element('section', 'review-section');
         evidence.append(element('h2', '', 'Dependency evidence'));

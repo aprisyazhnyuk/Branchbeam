@@ -8,7 +8,7 @@ Branchbeam is a browser-based editor for data lineage and change impact reviews.
 
 - **Load Echo Base example** walks through a fictional evacuation report. Trace the report back to its measure, business rule, and source tables. Then record a proposed rule change and export its impact review.
 - **New project** starts with a measure, report, business rule, dataset, or T-SQL import. Import supports SQL Server table and view definitions and supported `INSERT … SELECT` mappings.
-- **Save project** downloads an editable JSON file. To restore it from the welcome screen, choose **New project** → **Open saved project**. The walkthrough runs in a separate session from your autosaved work.
+- **Download project** in the project menu downloads an editable JSON file. To restore it from the welcome screen, choose **New project** → **Open saved project**. The walkthrough runs in a separate session from your autosaved work.
 
 SQL analysis runs in the browser through the bundled WebAssembly runtime. Branchbeam does not send SQL or project data to a server. The scope of an impact review depends on the SQL and dependencies you add. The exported review contains the relevant graph and evidence notes, so review those notes before sharing it.
 
@@ -27,6 +27,8 @@ node --test tests/line-up.test.mjs
 ```
 
 Set `CHROME_BIN` if Chrome is installed at a different path. For a Pages release, run `python3 scripts/build.py docs/index.html` and commit the result. GitHub Pages publishes `main` from `/docs`.
+
+See [DESIGN.md](DESIGN.md) for the shared visual rules for the editor and offline review.
 
 ## License and credit
 
