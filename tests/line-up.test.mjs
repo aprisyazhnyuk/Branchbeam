@@ -456,6 +456,82 @@ test('unrelated long routes have separate vertical tracks', () => withChrome(asy
     'unrelated links must not merge in the first gutter');
 }));
 
+async function inspectConnections(evaluate, id, direction) {
+  return evaluate(`(() => {
+    const card = [...document.querySelectorAll('[data-object-id]')].find(c => c.dataset.objectId === ${JSON.stringify(id)});
+    card.click();
+    const summary = [...document.querySelectorAll('.connection-groups summary')]
+      .find(el => el.textContent.startsWith('${direction}'));
+    summary.click();
+    return [...summary.parentElement.querySelectorAll('.connection')].map(row => ({
+      name: row.querySelector('.connection-name').textContent,
+      origin: row.querySelector('.origin').textContent,
+      evidence: row.querySelector('.summary').textContent,
+    }));
+  })()`);
+}
+
+test('inspect inputs together across SQL, unresolved and analyst links', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', viewport);
+  await click(evaluate, 'start-project');
+  await click(evaluate, 'picker-import');
+  const sql = `use Sample;
+go
+create table dbo.Sales (sale_id int not null primary key);
+go
+create view dbo.Activity as
+    select sale_id from dbo.Sales
+    union all
+    select sale_id from archive.Sales;`;
+  await submit(evaluate, 'import-form', { 'sql-text': sql });
+  await closed(evaluate, 'import-dialog');
+  const view = 'sample.dbo.activity';
+  const output = await addObject(evaluate, 'Activity report', 'report');
+  const source = await addObject(evaluate, 'Correction file', 'dataset');
+  const note = '<strong>Manual</strong>\n'.padEnd(1000, 'x');
+  await addLink(evaluate, view, output, 'Show all transactions.');
+  await addLink(evaluate, source, view, note);
+  const rows = await inspectConnections(evaluate, view, 'Upstream');
+  assert.equal(rows.length, 3);
+  assert.ok(rows.some(row => row.name === 'Sample.dbo.Sales' && row.origin === 'From SQL' &&
+    row.evidence === 'The target references this source in its imported T-SQL.'));
+  assert.ok(rows.some(row => /archive\.Sales$/i.test(row.name) && row.origin === 'Unresolved' &&
+    row.evidence.includes('source definition is missing')));
+  assert.deepEqual(rows[2], { name: 'Correction file', origin: 'Analyst link', evidence: note });
+  assert.equal(await evaluate('document.querySelector(".connection strong")'), null);
+
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 390, height: 820 });
+  assert.ok(await evaluate(`(() => {
+    const panel = document.getElementById('object-detail');
+    const note = document.querySelectorAll('.connection .summary')[2];
+    return panel.scrollWidth <= panel.clientWidth && note.clientHeight > 0 &&
+      note.scrollHeight <= note.clientHeight && note.scrollWidth <= note.clientWidth;
+  })()`));
+  await evaluate('document.querySelectorAll(".connection .connection-link")[2].focus()');
+  const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await page('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r' });
+  await page('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  assert.equal(await evaluate('document.getElementById("inspection-title").textContent'), 'Correction file → Sample.dbo.Activity');
+  assert.equal(await evaluate('document.activeElement.id'), 'close-inspector');
+  assert.equal(await evaluate('document.getElementById("object-detail").scrollTop'), 0);
+  await click(evaluate, 'close-inspector');
+  assert.equal(await evaluate('document.activeElement.dataset.linkIndex'), '3');
+
+  await page('Emulation.setDeviceMetricsOverride', viewport);
+  const downstream = await inspectConnections(evaluate, view, 'Downstream');
+  assert.deepEqual(downstream, [{ name: 'Activity report', origin: 'Analyst link', evidence: 'Show all transactions.' }]);
+  await evaluate('document.querySelector("details[open] .connection-name").click()');
+  assert.equal(await evaluate('document.getElementById("inspection-title").textContent'), 'Activity report');
+  await inspectConnections(evaluate, view, 'Downstream');
+  await evaluate('document.querySelector("details[open] .connection-link").click()');
+  await evaluate('document.querySelector("#inspector-content .actions button").click()');
+  assert.equal(await evaluate('document.getElementById("link-evidence").value'), 'Show all transactions.');
+  await submit(evaluate, 'link-form', { 'link-evidence': 'Use only approved transactions.' });
+  await closed(evaluate, 'link-dialog');
+  assert.equal((await inspectConnections(evaluate, output, 'Upstream'))[0].evidence, 'Use only approved transactions.');
+}));
+
 const localProject = process.env.BRANCHBEAM_LOCAL_PROJECT;
 if (localProject !== undefined) test('local regression project preserves routing, scope and editable data offline', () =>
   withChrome(async (send, directory) => {
@@ -466,6 +542,22 @@ if (localProject !== undefined) test('local regression project preserves routing
     await setFiles(page, '#project-file', [resolve(localProject)]);
     await waitFor(() => evaluate('document.querySelectorAll(".card").length === 12'), 'local project');
     assert.equal(await evaluate('document.getElementById("impact-summary").textContent'), '3 reports to review');
+    const traceAndLayout = `[document.querySelector('.card.changed')?.dataset.objectId,
+      document.getElementById('impact-summary').textContent, document.querySelector('.graph-world').style.transform,
+      ...Array.from(document.querySelectorAll('[data-object-id]'), c => [c.style.left, c.style.top])]`;
+    const initial = await evaluate(traceAndLayout);
+    const labels = new Map(original.nodes.map(node => [node.id, node.label]));
+    for (const node of original.nodes) {
+      for (const [direction, end, other] of [['Upstream', 'target', 'source'], ['Downstream', 'source', 'target']]) {
+        const links = original.links.filter(link => link[end] === node.id);
+        if (!links.length) continue;
+        const rows = await inspectConnections(evaluate, node.id, direction);
+        const expected = links.map(link => ({ name: labels.get(link[other]), origin: 'Analyst link', evidence: link.evidence }));
+        assert.ok(isDeepStrictEqual(rows, expected), direction + ' evidence differs from the original');
+      }
+    }
+    await click(evaluate, 'close-inspector');
+    assert.ok(isDeepStrictEqual(await evaluate(traceAndLayout), initial), 'inspection changed the trace or layout');
     const model = 'SQLAtlasLocal.project.line_up';
     for (const zoom of ['fit-all', 'zoom-reset']) {
       await click(evaluate, zoom);

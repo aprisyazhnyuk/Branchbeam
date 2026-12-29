@@ -183,6 +183,7 @@
         const link = inspection?.type === 'link' && current.links.find(item => linkKey(item) === inspection.id);
         panel.hidden = !node && !link;
         details.replaceChildren();
+        panel.scrollTop = 0;
         if (panel.hidden) {
             inspection = null;
             return;
@@ -235,11 +236,20 @@
             if (actions.childElementCount) details.append(actions);
             const connections = element('div', 'inspection-section connection-groups');
             for (const [end, other, label] of [['target', 'source', 'Upstream'], ['source', 'target', 'Downstream']]) {
-                const links = current.links.filter(item => item[end] === node.id);
-                if (!links.length) continue;
                 const section = element('details', '');
-                section.append(element('summary', '', label + ' (' + links.length + ')'));
-                for (const item of links) section.append(action(labels.get(item[other]), () => selectObject(item[other], true)));
+                for (const [index, item] of current.links.entries()) {
+                    if (item[end] !== node.id) continue;
+                    const neighbor = item[other];
+                    const name = action(labels.get(neighbor), () => selectObject(neighbor, true), 'connection-name');
+                    const origin = element('span', 'origin ' + item.origin, origins[item.origin]);
+                    const inspect = action('View link', event => selectLink(index, event), 'connection-link');
+                    inspect.setAttribute('aria-label', `View link from ${labels.get(item.source)} to ${labels.get(item.target)}`);
+                    const row = element('div', 'connection');
+                    row.append(name, origin, inspect, element('p', 'summary', item.evidence));
+                    section.append(row);
+                }
+                if (!section.childElementCount) continue;
+                section.prepend(element('summary', '', label + ' (' + section.childElementCount + ')'));
                 connections.append(section);
             }
             if (connections.childElementCount) details.append(connections);

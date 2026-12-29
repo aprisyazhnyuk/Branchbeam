@@ -39,6 +39,7 @@ Use simple, single-color outline icons on a 24-unit grid, with rounded strokes a
 ## Editor and review
 
 - Give the inspector its own space beside the canvas on desktop and below it on narrow screens. Put the object name first, followed by type. For links, show direction, origin, and evidence. Put the proposed change above connections, and name a recovery action wherever the user can resolve a gap.
+- In **Upstream** and **Downstream**, show the full neighboring name, origin and recorded evidence together. The name opens the object. **View link** opens the connection. Wrap long notes and preserve line breaks.
 - Keep the trace active when inspecting a different object or link. Keep **Clear trace**, the dependency legend, and **Fit all** discoverable. Group graph creation under **Add** on narrow screens.
 - Start with **New project** and **Load Echo Base example**. Keep open/import actions in the new-project picker and ask for a name when creating an object. The link form always shows direction and keeps the Evidence field visible.
 - Put the proposed change and impacted reports first in the review, followed by unresolved dependencies, the lineage diagram, and dependency evidence. Share graph rendering and visual tokens between the editor, preview, and offline export.
