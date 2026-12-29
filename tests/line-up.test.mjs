@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -298,7 +298,10 @@ function cardIntersections(host, graph, clearance) {
         for (let i = near.length - 1; i >= 0; i--) {
           const card = near[i];
           const port = card.id === source || card.id === target;
-          const pad = port ? -.01 : margin;
+          const atSource = card.id === source && x >= card.right - .01 && Math.abs(y - paths[0].getPointAtLength(0).y) <= 5;
+          const atTarget = card.id === target && x <= card.left + .01 && Math.abs(y - paths[1].getPointAtLength(0).y) <= 5;
+          if (atSource || atTarget) continue;
+          const pad = port ? 5 : margin;
           if (x < card.left - pad || x > card.right + pad || y < card.top - pad || y > card.bottom + pad) continue;
           hits.push([index, cards.indexOf(card)]);
           near.splice(i, 1);
@@ -313,6 +316,16 @@ async function checkDiagram(evaluate, selector, graphExpression) {
   const hits = await evaluate('(' + cardIntersections + ')(document.querySelector("' +
     selector + '"), ' + graphExpression + ', 8)');
   assert.deepEqual(hits, [], selector + ' has arrow/card intersections (edge and card indices)');
+}
+
+async function checkOfflineReview(send, directory, evaluate) {
+  await click(evaluate, 'export-review');
+  const exported = join(directory, 'Branchbeam-review.html');
+  const html = await downloaded(exported);
+  const reader = await openLocalPage(send, directory, pathToFileURL(exported));
+  await waitFor(() => reader.evaluate('!!document.querySelector("#review-content .graph")'), 'offline diagram');
+  await checkDiagram(reader.evaluate, '#review-content', 'JSON.parse(document.getElementById("review-data").textContent)');
+  return { html, reader };
 }
 
 const viewport = { width: 1363, height: 936, deviceScaleFactor: 1, mobile: false };
@@ -363,27 +376,25 @@ create view dbo.SummaryByAccount as
   await click(evaluate, 'preview-button');
   await waitFor(() => evaluate('document.getElementById("preview-dialog").open'), 'review');
   await checkDiagram(evaluate, '#preview-content', model);
+  await checkOfflineReview(send, directory, evaluate);
 }));
 
 test('long, grouped and returning arrows stay clear and selectable', () => withChrome(async (send, directory) => {
-  const { evaluate } = await openEditor(send, directory);
-  const graph = await evaluate(`(() => {
-    const nodes = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(id =>
-      ({ id, label: id, kind: id === 'h' ? 'missing' : 'dataset' }));
-    const links = ['ab', 'bc', 'cd', 'ad', 'ed', 'fa', 'hg', 'gd', 'da'].map(([source, target]) =>
-      ({ source, target, origin: source === 'h' ? 'gap' : 'manual' }));
-    document.body.classList.remove('landing');
-    const host = document.getElementById('author-graph');
-    const layout = LineUpReview.layoutGraph({ nodes, links });
-    const scene = LineUpReview.drawGraph(host, { nodes, links }, {
-      layout, onSelect() {}, onLink(index) { host.dataset.selected = index; }
-    });
-    const canvas = setupLineUpCanvas(() => {});
-    canvas.setScene(scene, layout);
-    canvas.fit();
-    return { nodes, links };
-  })()`);
-  await checkDiagram(evaluate, '#author-graph', JSON.stringify(graph));
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 1080 });
+  const project = await evaluate('SQLAtlasLocal.project');
+  const links = ['ab', 'bc', 'cd', 'ad', 'ed', 'fa', 'hg', 'gd', 'da'];
+  project.line_up = {
+    nodes: [...'abcdefg'].map(label => ({ id: 'manual:' + label, label, kind: 'dataset' })),
+    links: links.map(id => ({ id, source: 'manual:' + id[0], target: 'manual:' + id[1], evidence: id })),
+    changedId: 'manual:d', summary: 'Check the downstream totals',
+  };
+  const filename = join(directory, 'grouped.lineage.json');
+  await writeFile(filename, JSON.stringify(project));
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(() => evaluate('!!document.querySelector(".card.changed")'), 'grouped project');
+  const model = '({ nodes: [...SQLAtlasLocal.project.line_up.nodes, {id:"manual:h"}], links: SQLAtlasLocal.project.line_up.links })';
+  await checkDiagram(evaluate, '#author-graph', model);
   const bounds = await evaluate(`(() => {
     const host = document.getElementById('author-graph').getBoundingClientRect();
     const svg = document.querySelector('.graph svg').getBoundingClientRect();
@@ -395,11 +406,54 @@ test('long, grouped and returning arrows stay clear and selectable', () => withC
   })()`);
   assert.ok(bounds, 'fit includes the return lane');
   const ports = await evaluate('[...document.querySelectorAll(".dependency .arrow")].map(p => p.getAttribute("d"))');
-  assert.equal(new Set(ports).size, graph.links.length);
-  for (const index of [2, 3, 4, 7, 8]) {
-    await evaluate('document.querySelectorAll(".dependency")[' + index + '].dispatchEvent(new KeyboardEvent("keydown", {key:"Enter"}))');
-    assert.equal(await evaluate('document.getElementById("author-graph").dataset.selected'), String(index));
+  assert.equal(new Set(ports).size, links.length);
+  for (const zoom of ['fit-all', 'zoom-reset']) {
+    await click(evaluate, zoom);
+    for (const index of [3, 4, 8]) {
+      const point = await evaluate(`(() => {
+        const path = document.querySelectorAll('.edge')[${index}];
+        const p = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM());
+        return { x: p.x, y: p.y };
+      })()`);
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
+        await page('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+      assert.equal(await evaluate('document.querySelector(".dependency[aria-pressed=true]")?.dataset.linkIndex'), String(index));
+      await click(evaluate, 'close-inspector');
+    }
   }
+  await evaluate('document.querySelectorAll(".dependency")[7].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }))');
+  assert.equal(await evaluate('document.querySelector(".dependency[aria-pressed=true]").dataset.linkIndex'), '7');
+  await click(evaluate, 'preview-button');
+  await waitFor(() => evaluate('document.getElementById("preview-dialog").open'), 'review');
+  await checkDiagram(evaluate, '#preview-content', model);
+  await checkOfflineReview(send, directory, evaluate);
+}));
+
+test('unrelated long routes have separate vertical tracks', () => withChrome(async (send, directory) => {
+  const { evaluate } = await openEditor(send, directory);
+  const tracks = await evaluate(`(() => {
+    const nodes = [...'abcdefghijkl'].map(id => ({ id, label: id, kind: 'dataset' }));
+    const links = 'ab bc de ef gh hi jk kl gc jf'.split(' ').map(([source, target]) =>
+      ({ source, target, origin: 'manual' }));
+    document.body.classList.remove('landing');
+    const host = document.getElementById('author-graph');
+    LineUpReview.drawGraph(host, { nodes, links });
+    const paths = host.querySelectorAll('.edge');
+    const simple = paths[0].getBBox();
+    if (simple.width <= 0 || simple.height !== 0) throw new Error('A clear horizontal route was diverted');
+    return [paths[8], paths[9]].map(path => {
+      const start = path.getPointAtLength(0);
+      const points = [];
+      const length = path.getTotalLength();
+      for (let i = 0; i < length; i++) {
+        const p = path.getPointAtLength(i);
+        if (p.x <= start.x + 60 && p.y >= 240 && p.y <= 260) points.push(p.x);
+      }
+      return points;
+    });
+  })()`);
+  assert.ok(!tracks[0].some(x => tracks[1].some(other => Math.abs(x - other) < 2.25)),
+    'unrelated links must not merge in the first gutter');
 }));
 
 const localProject = process.env.BRANCHBEAM_LOCAL_PROJECT;
@@ -429,14 +483,9 @@ if (localProject !== undefined) test('local regression project preserves routing
     await click(evaluate, 'preview-button');
     await waitFor(() => evaluate('document.getElementById("preview-dialog").open'), 'review');
     await checkDiagram(evaluate, '#preview-content', model);
-    await click(evaluate, 'export-review');
-    const exported = join(directory, 'Branchbeam-review.html');
-    const html = await downloaded(exported);
+    const { html, reader } = await checkOfflineReview(send, directory, evaluate);
     assert.ok(!html.includes('atlas-runtime-wasm'));
     assert.ok(original.nodes.every(node => !html.includes(node.description)));
-    const reader = await openLocalPage(send, directory, pathToFileURL(exported));
-    await waitFor(() => reader.evaluate('!!document.querySelector("#review-content .graph")'), 'offline diagram');
-    await checkDiagram(reader.evaluate, '#review-content', 'JSON.parse(document.getElementById("review-data").textContent)');
     const notes = await reader.evaluate('[...document.querySelectorAll(".evidence p")].map(p => p.textContent)');
     assert.equal(notes.length, 11);
     assert.ok(original.links.every(link => notes.includes(link.evidence)));

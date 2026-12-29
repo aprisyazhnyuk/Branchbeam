@@ -88,7 +88,7 @@
                 event.preventDefault();
                 return;
             }
-            if (pinch || (!space && event.target.closest('[data-object-id], [data-link-index]'))) return;
+            if (pinch || (!space && event.target.closest('[data-object-id], [data-link-index], .edge-padding'))) return;
             drag = { id: event.pointerId, sx: event.clientX, sy: event.clientY, x, y, moved: false };
             host.focus({ preventScroll: true });
             host.setPointerCapture(event.pointerId);

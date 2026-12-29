@@ -98,14 +98,15 @@ summary { cursor: pointer; }
 .graph svg { position: absolute; inset: 0; overflow: visible; }
 .dependency { color: var(--ink); }
 .dependency.subdued { color: var(--context); }
-g[data-link-index]:is(:hover, :focus-visible, [aria-pressed="true"]) { color: var(--ink); }
+g[data-link-index]:is(:hover, .near, :focus-visible, [aria-pressed="true"]) { color: var(--ink); }
 .edge, .edge-stem { fill: none; stroke: currentColor; stroke-width: 2.25; }
 .manual .edge { stroke-dasharray: 6 4; }
 .gap .edge { stroke-dasharray: .5 4.5; stroke-linecap: round; }
 .arrow { fill: currentColor; }
 .edge-casing, .edge-separator { fill: none; stroke: none; pointer-events: none; }
-.edge-hit { fill: none; stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
-g[data-link-index]:hover :is(.edge, .edge-stem) { stroke-width: 3; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 4; pointer-events: stroke; cursor: pointer; }
+.edge-padding { stroke-width: 18px; vector-effect: non-scaling-stroke; }
+g[data-link-index]:is(:hover, .near) :is(.edge, .edge-stem) { stroke-width: 3; }
 g[data-link-index]:is([aria-pressed="true"], :focus-visible) :is(.edge, .edge-stem) { stroke-width: 3.5; }
 g[data-link-index][aria-pressed="true"] .edge-casing { stroke: var(--changed); stroke-width: 8; }
 g[data-link-index]:focus-visible { outline: none; }
