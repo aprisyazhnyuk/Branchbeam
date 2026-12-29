@@ -83,6 +83,7 @@
         $('add-object').disabled = disabled || guided;
         $('import-button').disabled = disabled || guided;
         $('start-project').disabled = disabled;
+        $('welcome-open').disabled = disabled;
         $('load-example').disabled = disabled;
         $('preview-button').hidden = !scope || guided;
         $('preview-button').disabled = disabled || !state.summary.trim();
@@ -313,8 +314,8 @@
     function note(message, failed = false, dialog = null) {
         const status = dialog?.querySelector('.error') || $('message');
         status.textContent = message;
-        status.hidden = !message;
-        if (!dialog) status.classList.toggle('error', failed);
+        if (dialog) status.hidden = !message;
+        else status.classList.toggle('error', failed);
     }
 
     async function act(operation, { dialog = null, message = '', fit = false, after } = {}) {
@@ -457,10 +458,13 @@
         picker.close();
         show($('import-dialog'));
     });
-    $('picker-open').addEventListener('click', () => {
-        picker.close();
-        $('project-file').click();
-    });
+    const projectFile = $('project-file');
+    for (const id of ['welcome-open', 'picker-open', 'open-project']) {
+        $(id).addEventListener('click', () => {
+            if (picker.open) picker.close();
+            projectFile.click();
+        });
+    }
     $('add-link').addEventListener('click', () => {
         restoreAddMenuFocus();
         openLink();
@@ -485,17 +489,19 @@
             addMenu.focus();
         } else resetInspection();
     });
-    $('open-project').addEventListener('click', () => $('project-file').click());
-    $('project-file').addEventListener('change', () => act(async () => {
-        const file = $('project-file').files[0];
-        $('project-file').value = '';
+    projectFile.addEventListener('change', () => {
+        const file = projectFile.files[0];
+        projectFile.value = '';
         if (!file) return;
-        const project = JSON.parse(await file.text());
-        loadReview(project?.line_up);
-        syncProject(await adapter.request('/api/open', { project }));
-        guideIndex = null;
-        inspection = null;
-    }, { message: 'Project opened.', fit: true }));
+        act(async () => {
+            note('Opening project…');
+            const project = JSON.parse(await file.text());
+            loadReview(project?.line_up);
+            syncProject(await adapter.request('/api/open', { project }));
+            guideIndex = null;
+            inspection = null;
+        }, { message: 'Project opened.', fit: true });
+    });
     $('save-project').addEventListener('click', () => act(async () => {
         await commit(state);
         const project = await adapter.request('/api/export');

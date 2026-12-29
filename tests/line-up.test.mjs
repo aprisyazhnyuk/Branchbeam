@@ -563,6 +563,92 @@ test('starting a trace after a long description keeps the focused change visible
   })()`), 'the focused change field should be in view');
 }));
 
+async function trackFilePicker(evaluate) {
+  await evaluate(`(() => {
+    window.fileRequests = 0;
+    document.getElementById('project-file').addEventListener('click', event => {
+      event.preventDefault();
+      window.fileRequests++;
+    });
+  })()`);
+}
+
+test('open from welcome reaches the file picker directly with the keyboard', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 320, height: 568 });
+  assert.equal(await evaluate('document.querySelector("#empty-graph #welcome-open")?.textContent'), 'Open project');
+  assert.ok(await evaluate(`[...document.querySelectorAll('#empty-graph button')].every(button => {
+    const r = button.getBoundingClientRect();
+    return !button.disabled && r.width > 0 && r.left >= 0 && r.right <= innerWidth &&
+      r.top >= 0 && r.bottom <= innerHeight && button.scrollWidth <= button.clientWidth;
+  })`));
+  await trackFilePicker(evaluate);
+  await evaluate('document.getElementById("welcome-open").focus()');
+  const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await page('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r' });
+  await page('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  assert.equal(await evaluate('window.fileRequests'), 1);
+  await evaluate('document.getElementById("project-file").dispatchEvent(new Event("cancel"))');
+  assert.equal(await evaluate('document.querySelector("dialog[open]")'), null);
+  assert.equal(await evaluate('document.getElementById("message").textContent'), '');
+  assert.equal(await evaluate('document.getElementById("welcome-open").disabled'), false);
+  await click(evaluate, 'start-project');
+  await click(evaluate, 'picker-open');
+  assert.equal(await evaluate('window.fileRequests'), 2);
+  assert.equal(await evaluate('document.querySelector("dialog[open]")'), null);
+}));
+
+test('opening a project shows progress and allows retry without losing autosaved work', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 320, height: 568 });
+  const filename = join(directory, 'sample.lineage.json');
+  const project = await evaluate('SQLAtlasLocal.project');
+  project.line_up = {
+    nodes: [{ id: 'manual:report', kind: 'report', label: 'Sales summary' }],
+    links: [], changedId: null, summary: '',
+  };
+  await writeFile(filename, '{');
+  // pause only the first file read so the loading check has no timing dependency
+  await evaluate(`document.getElementById('project-file').addEventListener('change', event => {
+    const file = event.target.files[0];
+    const read = file.text.bind(file);
+    file.text = () => new Promise(resolve => { window.finishRead = () => resolve(read()); });
+  }, { capture: true, once: true })`);
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(() => evaluate('!!window.finishRead'), 'pending file read');
+  assert.equal(await evaluate('document.querySelector("#message[role=status]").innerText'), 'Opening project…');
+  assert.ok(await evaluate(`(() => {
+    const r = document.getElementById('message').getBoundingClientRect();
+    return r.height > 0 && r.bottom <= innerHeight && r.top >= document.getElementById('empty-graph').getBoundingClientRect().bottom;
+  })()`));
+  assert.ok(await evaluate('[...document.querySelectorAll("#empty-graph button")].every(b => b.disabled)'));
+  await trackFilePicker(evaluate);
+  await click(evaluate, 'welcome-open');
+  assert.equal(await evaluate('window.fileRequests'), 0);
+  await evaluate('window.finishRead()');
+  const errorVisible = () => evaluate(`(() => {
+    const message = document.querySelector('#message.error');
+    return !!message?.getClientRects().length && message.textContent && !document.getElementById('start-project').disabled;
+  })()`);
+  await waitFor(errorVisible, 'visible JSON error');
+  assert.equal(await evaluate('document.getElementById("welcome-open").disabled'), false);
+  await writeFile(filename, JSON.stringify(project));
+  await click(evaluate, 'welcome-open');
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(() => evaluate('document.querySelector(".card")?.title === "Sales summary"'), 'retry with corrected file');
+  assert.equal(await evaluate('document.getElementById("message").textContent'), 'Project opened.');
+  await writeFile(filename, JSON.stringify({ ...project, line_up: { nodes: [] } }));
+  await click(evaluate, 'open-project');
+  assert.equal(await evaluate('window.fileRequests'), 2);
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(errorVisible, 'invalid review data error');
+  assert.match(await evaluate('document.getElementById("message").textContent'), /invalid Branchbeam review data/);
+  assert.equal(await evaluate('document.querySelector(".card").title'), 'Sales summary');
+  await page('Page.reload');
+  await waitFor(() => evaluate('document.querySelector(".card")?.title === "Sales summary"'), 'intact autosave');
+  assert.equal(await evaluate('document.getElementById("welcome-open").getClientRects().length'), 0);
+}));
+
 const localProject = process.env.BRANCHBEAM_LOCAL_PROJECT;
 if (localProject !== undefined) test('local regression project preserves routing, scope and editable data offline', () =>
   withChrome(async (send, directory) => {
@@ -570,6 +656,9 @@ if (localProject !== undefined) test('local regression project preserves routing
     assert.deepEqual([original.nodes.length, original.links.length], [12, 11]);
     const { page, evaluate } = await openEditor(send, directory);
     await page('Emulation.setDeviceMetricsOverride', viewport);
+    await trackFilePicker(evaluate);
+    await click(evaluate, 'welcome-open');
+    assert.equal(await evaluate('window.fileRequests'), 1);
     await setFiles(page, '#project-file', [resolve(localProject)]);
     await waitFor(() => evaluate('document.querySelectorAll(".card").length === 12'), 'local project');
     assert.equal(await evaluate('document.getElementById("impact-summary").textContent'), '3 reports to review');
