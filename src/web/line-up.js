@@ -162,18 +162,18 @@
     }
 
     function selectLink(index, event) {
-        const clicked = event.type === 'click' && event.detail;
+        const canvasClick = event.type === 'click' && event.detail && $('author-graph').contains(event.currentTarget);
         inspection = { type: 'link', id: linkKey(current.links[index]) };
         markGraph();
         renderInspector();
-        if (!clicked) $('close-inspector').focus({ preventScroll: true });
+        if (!canvasClick) $('close-inspector').focus({ preventScroll: true });
     }
 
     function startTrace(id) {
         inspection = { type: 'node', id };
         act(() => commit({ ...state, changedId: id }), {
             fit: guideIndex !== null && $('author-graph').clientWidth <= 600,
-            after: () => $('change-summary')?.focus({ preventScroll: true }),
+            after: () => $('change-summary')?.focus(),
         });
     }
 

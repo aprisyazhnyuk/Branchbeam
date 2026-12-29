@@ -521,6 +521,18 @@ create view dbo.Activity as
   await page('Emulation.setDeviceMetricsOverride', viewport);
   const downstream = await inspectConnections(evaluate, view, 'Downstream');
   assert.deepEqual(downstream, [{ name: 'Activity report', origin: 'Analyst link', evidence: 'Show all transactions.' }]);
+  const point = await evaluate(`(() => {
+    const r = document.querySelector('details[open] .connection-link').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
+    await page('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  assert.equal(await evaluate('document.getElementById("inspection-title").textContent'), 'Sample.dbo.Activity → Activity report');
+  for (const type of ['keyDown', 'keyUp'])
+    await page('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  assert.equal(await evaluate('document.activeElement.dataset.linkIndex'), '2');
+
+  await inspectConnections(evaluate, view, 'Downstream');
   await evaluate('document.querySelector("details[open] .connection-name").click()');
   assert.equal(await evaluate('document.getElementById("inspection-title").textContent'), 'Activity report');
   await inspectConnections(evaluate, view, 'Downstream');
@@ -530,6 +542,25 @@ create view dbo.Activity as
   await submit(evaluate, 'link-form', { 'link-evidence': 'Use only approved transactions.' });
   await closed(evaluate, 'link-dialog');
   assert.equal((await inspectConnections(evaluate, output, 'Upstream'))[0].evidence, 'Use only approved transactions.');
+}));
+
+test('starting a trace after a long description keeps the focused change visible', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await click(evaluate, 'start-project');
+  await closePicker(evaluate);
+  await addObject(evaluate, 'Cutoff', 'rule', 'Check the effective date. '.repeat(32));
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 390, height: 820 });
+  await evaluate(`(() => {
+    const trace = document.querySelector('#object-detail .actions .primary');
+    trace.scrollIntoView({ block: 'nearest' });
+    trace.click();
+  })()`);
+  await waitFor(() => evaluate('document.activeElement.id === "change-summary"'), 'change field focus');
+  assert.ok(await evaluate(`(() => {
+    const field = document.activeElement.getBoundingClientRect();
+    const panel = document.getElementById('object-detail').getBoundingClientRect();
+    return field.top >= panel.top && field.bottom <= panel.bottom;
+  })()`), 'the focused change field should be in view');
 }));
 
 const localProject = process.env.BRANCHBEAM_LOCAL_PROJECT;

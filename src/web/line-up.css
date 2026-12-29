@@ -204,8 +204,8 @@ g[data-link-index]:focus-visible .edge-separator { stroke: var(--panel); stroke-
 .inspector .gap-notice { margin-top: 10px; }
 .inspector .actions { margin-top: 13px; }
 .inspector .actions button { font-size: .83rem; }
-.connection-groups { display: grid; gap: var(--space-2); }
-.connection-groups summary { width: fit-content; font-size: .85rem; font-weight: 600; }
+.connection-groups { display: grid; gap: 4px; }
+.connection-groups summary { width: fit-content; font-size: .83rem; font-weight: 600; }
 .connection { display: flex; flex-wrap: wrap; align-items: center;
     column-gap: var(--space-2); padding-block: var(--space-2); font-size: .85rem; }
 .connection + .connection { border-top: 1px solid var(--line); }
