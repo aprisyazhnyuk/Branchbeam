@@ -92,7 +92,10 @@ dialog .actions { justify-content: flex-end; }
 .page > footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
 .review-section { margin-top: 20px; }
 .review-section h2 { margin-bottom: 6px; }
-.review-section .gap-notice { margin-top: 12px; }
+#map-options label { display: flex; align-items: center; gap: var(--space-2); margin-top: 10px; }
+#include-descriptions { width: 1rem; height: 1rem; flex: none; accent-color: var(--ink); }
+.descriptions h3 { font-size: 1rem; margin: 12px 0 4px; }
+#preview-content > .gap-notice, #review-content > .gap-notice, .review-section .gap-notice { margin-top: 12px; }
 .proposal .summary { max-width: 70ch; }
 .summary, footer, .report-list, .gap-list { overflow-wrap: anywhere; }
 .summary, pre { white-space: pre-wrap; }
@@ -297,6 +300,7 @@ label .small { font-weight: 400; }
           <button type="button" id="rename-project" disabled>Rename project</button>
           <button type="button" id="open-project" disabled>Open project</button>
           <button type="button" id="save-project" disabled>Download project</button>
+          <button type="button" id="share-map" hidden disabled>Share map</button>
           <button type="button" id="about-button" disabled>About Branchbeam</button>
         </div>
       </details>
@@ -1280,6 +1284,10 @@ SOFTWARE.
     </form>
   </dialog>
   <dialog id="preview-dialog" class="preview" aria-label="Preview review">
+    <div id="map-options" hidden>
+      <p>This file includes every object and all dependency evidence, even outside a trace. Check the notes before sharing.</p>
+      <label><input type="checkbox" id="include-descriptions"> Include object descriptions</label>
+    </div>
     <div id="preview-content"></div>
     <p class="muted small">The export includes the visible graph and evidence notes. Imported SQL stays in the editable project.</p>
     <div class="actions"><button type="button" data-close>Back to editor</button><button type="button" id="export-review" class="primary">Download HTML</button></div>
@@ -1579,6 +1587,18 @@ SOFTWARE.
         for (const id of ids)
             for (const adjacent of next.get(id) || []) ids.add(adjacent);
         return ids;
+    }
+
+    function mapScope(graph, includeDescriptions = false) {
+        return {
+            mode: 'map',
+            nodes: graph.nodes.map(({ id, label, kind, incomplete, description }) => {
+                const node = { id, label, kind, incomplete };
+                if (includeDescriptions && description) node.description = description;
+                return node;
+            }),
+            links: graph.links.map(({ source, target, origin, evidence }) => ({ source, target, origin, evidence })),
+        };
     }
 
     function reviewScope(graph, changedId, summary) {
@@ -1944,6 +1964,23 @@ SOFTWARE.
 
     function renderReview(host, review) {
         const byId = new Map(review.nodes.map(node => [node.id, node]));
+        if (review.mode === 'map') {
+            const objects = review.nodes.length, links = review.links.length;
+            host.replaceChildren(element('h1', '', 'Full dependency map'),
+                element('p', 'muted', objects + (objects === 1 ? ' object' : ' objects') + ' · ' +
+                    links + (links === 1 ? ' dependency' : ' dependencies')));
+            appendChecks(host, review.nodes);
+            appendLineage(host, review, byId);
+            const described = review.nodes.filter(node => node.description);
+            if (described.length) {
+                const section = element('section', 'review-section descriptions');
+                section.append(element('h2', '', 'Object descriptions'));
+                for (const node of described)
+                    section.append(element('h3', 'summary', node.label), element('p', 'summary', node.description));
+                host.append(section);
+            }
+            return;
+        }
         const changed = byId.get(review.changedId);
         const proposal = element('section', 'review-section proposal');
         proposal.append(element('h2', '', 'Proposed change'), element('p', 'summary', review.summary));
@@ -1957,16 +1994,24 @@ SOFTWARE.
         } else {
             impact.append(element('p', 'muted', 'No downstream reports are linked in this review.'));
         }
-        const gaps = review.nodes.filter(node => node.kind === 'missing' || node.incomplete);
+        appendChecks(impact, review.nodes);
+        host.append(impact, element('p', 'muted small',
+            'This review covers dependencies from the imported SQL and links recorded by the analyst.'));
+        appendLineage(host, review, byId);
+    }
+
+    function appendChecks(host, nodes) {
+        const gaps = nodes.filter(node => node.kind === 'missing' || node.incomplete);
         if (gaps.length) {
             const checks = element('section', 'gap-notice');
             const list = element('ul', 'gap-list');
             for (const node of gaps) list.append(element('li', '', node.label));
             checks.append(element('h2', '', 'Dependencies to verify'), list);
-            impact.append(checks);
+            host.append(checks);
         }
-        host.append(impact, element('p', 'muted small',
-            'This review covers dependencies from the imported SQL and links recorded by the analyst.'));
+    }
+
+    function appendLineage(host, review, byId) {
         const lineage = element('section', 'review-section');
         const legend = element('div', 'map-legend');
         legend.setAttribute('aria-label', 'Dependency types');
@@ -1996,7 +2041,7 @@ SOFTWARE.
         host.append(evidence);
     }
 
-    window.LineUpReview = { kinds, origins, element, sqlGraph, reviewScope, layoutGraph, drawGraph, renderReview };
+    window.LineUpReview = { kinds, origins, element, sqlGraph, mapScope, reviewScope, layoutGraph, drawGraph, renderReview };
     const exported = document.getElementById('review-data');
     if (exported) renderReview(document.getElementById('review-content'), JSON.parse(exported.textContent));
 })();
@@ -2236,7 +2281,7 @@ SOFTWARE.
 /* Branchbeam's offline authoring workflow. */
 (() => {
     'use strict';
-    const { kinds, origins, element, sqlGraph, reviewScope, layoutGraph, drawGraph, renderReview } = window.LineUpReview;
+    const { kinds, origins, element, sqlGraph, mapScope, reviewScope, layoutGraph, drawGraph, renderReview } = window.LineUpReview;
     const adapter = window.SQLAtlasLocal;
     const example = window.LineUpExample;
     const $ = id => document.getElementById(id);
@@ -2320,6 +2365,7 @@ SOFTWARE.
         $('start-project').disabled = disabled;
         $('welcome-open').disabled = disabled;
         $('load-example').disabled = disabled;
+        $('share-map').hidden = guided || !current.nodes.length;
         $('preview-button').hidden = !scope || guided;
         $('preview-button').disabled = disabled || !state.summary.trim();
         $('preview-button').title = state.summary.trim() ? '' : 'Enter a proposed change to preview this review';
@@ -2622,7 +2668,8 @@ SOFTWARE.
     }
 
     function standalone(review) {
-        const doc = document.implementation.createHTMLDocument('Branchbeam review');
+        const map = review.mode === 'map';
+        const doc = document.implementation.createHTMLDocument(map ? 'Branchbeam dependency map' : 'Branchbeam review');
         doc.documentElement.lang = 'en';
         const policy = doc.createElement('meta');
         policy.httpEquiv = 'Content-Security-Policy';
@@ -2636,7 +2683,7 @@ SOFTWARE.
         doc.head.append(doc.importNode(document.querySelector('link[rel="icon"]'), true));
         doc.head.append(doc.importNode(document.querySelector('head style'), true));
         const top = element('header', 'topbar');
-        top.append(element('span', 'brand', 'Branchbeam'), element('span', 'muted small', 'Read-only review'));
+        top.append(element('span', 'brand', 'Branchbeam'), element('span', 'muted small', map ? 'Read-only map' : 'Read-only review'));
         const page = element('main', 'page');
         const body = element('article', 'panel');
         body.id = 'review-content';
@@ -2815,19 +2862,41 @@ SOFTWARE.
     $('remove-link').addEventListener('click', () => act(async () => {
         await commit({ ...state, links: state.links.filter(link => link.id !== editingLink) });
     }, { dialog: $('link-dialog') }));
+    function showPreview() {
+        const map = preview.mode === 'map';
+        $('map-options').hidden = !map;
+        $('include-descriptions').checked = false;
+        $('export-review').textContent = map ? 'Download map HTML' : 'Download HTML';
+        const dialog = $('preview-dialog');
+        dialog.setAttribute('aria-label', map ? 'Share map' : 'Preview review');
+        renderReview($('preview-content'), preview);
+        dialog.showModal();
+        dialog.scrollTop = 0;
+    }
+
+    $('share-map').addEventListener('click', () => {
+        if (guideIndex !== null || !current.nodes.length) return;
+        preview = mapScope(current);
+        showPreview();
+    });
+    $('include-descriptions').addEventListener('change', event => {
+        preview = mapScope(current, event.target.checked);
+        renderReview($('preview-content'), preview);
+    });
+
     function previewReview() {
         act(async () => {
             await commit(state);
             preview = reviewScope(graph(), state.changedId, state.summary.trim());
-            renderReview($('preview-content'), preview);
-            $('preview-dialog').showModal();
+            showPreview();
             examplePreviewed = guideIndex !== null;
         });
     }
     $('preview-button').addEventListener('click', previewReview);
     $('guide-preview').addEventListener('click', previewReview);
     $('export-review').addEventListener('click', () => {
-        download('Branchbeam-review.html', standalone(preview), 'text/html;charset=utf-8');
+        const filename = preview.mode === 'map' ? 'Branchbeam-map.html' : 'Branchbeam-review.html';
+        download(filename, standalone(preview), 'text/html;charset=utf-8');
     });
     $('load-example').addEventListener('click', async event => {
         const button = event.currentTarget, label = button.textContent;
