@@ -406,8 +406,8 @@
         const body = element('article', 'panel');
         body.id = 'review-content';
         const footer = element('footer', 'muted small');
-        const credits = element('a', '', 'SQL Atlas by Anton Prisiazhniuk');
-        credits.href = 'https://github.com/aprisyazhnyuk/sql-atlas';
+        const credits = element('a', '', 'Branchbeam by Anton Prisiazhniuk');
+        credits.href = 'https://github.com/aprisyazhnyuk/Branchbeam';
         const license = element('details', '');
         license.append(element('summary', '', 'License'), $('project-license').cloneNode(true));
         footer.append(credits, license);

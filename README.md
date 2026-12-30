@@ -2,7 +2,7 @@
 
 Branchbeam is a browser-based editor for data lineage and change impact reviews. Import T-SQL, map the reports and business logic that depend on it, and export a review someone else can open in a browser.
 
-[Open the pilot](https://aprisyazhnyuk.github.io/Branchbeam/) · [Report a bug or suggest a feature](https://github.com/aprisyazhnyuk/Branchbeam/issues/new) · [Contribute](CONTRIBUTING.md)
+[Open the pilot](https://branchbeam.online/) · [Report a bug or suggest a feature](https://github.com/aprisyazhnyuk/Branchbeam/issues/new) · [Contribute](CONTRIBUTING.md)
 
 ## Try the pilot
 
@@ -34,4 +34,6 @@ See [DESIGN.md](DESIGN.md) for the shared visual rules for the editor and offlin
 
 Branchbeam’s project-owned code, documentation, examples, and artwork are source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Its terms permit noncommercial use, modification, and redistribution. Commercial licensing requires separate permission. Contact [Anton Prisiazhniuk](https://github.com/aprisyazhnyuk) to discuss it.
 
-Branchbeam builds on [SQL Atlas by Anton Prisiazhniuk](https://github.com/aprisyazhnyuk/sql-atlas). See [NOTICE](NOTICE) for the required attribution and the terms for earlier releases and bundled dependencies. The Echo Base exercise is an independent, fictional example with synthetic SQL and original icons. Branchbeam is unaffiliated with Lucasfilm or Disney.
+Branchbeam uses [SQLGlot](https://github.com/tobymao/sqlglot) to parse SQL. [Pyodide](https://pyodide.org/) runs [CPython](https://github.com/python/cpython) in the browser so the editor can analyze SQL offline. See the [project notice](NOTICE) and [third-party licenses](vendor/THIRD_PARTY_NOTICES.txt).
+
+The Echo Base exercise is an independent, fictional example with synthetic SQL and original icons. Branchbeam is unaffiliated with Lucasfilm or Disney.

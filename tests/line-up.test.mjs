@@ -140,7 +140,10 @@ test('Branchbeam reopens the editable review and exports only the focused Echo B
     assert.ok(!html.includes(privateDescription));
     assert.ok(!html.includes('create view dbo.DepartureChecks'));
     assert.ok(!html.includes('atlas-runtime-wasm'));
-    assert.ok(html.includes('Anton Prisiazhniuk'));
+    assert.ok(html.includes('Branchbeam by Anton Prisiazhniuk'));
+    assert.ok(html.includes('https://github.com/aprisyazhnyuk/Branchbeam'));
+    const about = await evaluate("document.getElementById('about-dialog').textContent");
+    for (const name of ['SQLGlot', 'Pyodide', 'CPython']) assert.ok(about.includes(name));
 
     const reader = await openLocalPage(send, directory, pathToFileURL(exported));
     assert.deepEqual(await reader.evaluate("Array.from(document.querySelectorAll('.report-list li'), node => node.textContent)"), [report]);
