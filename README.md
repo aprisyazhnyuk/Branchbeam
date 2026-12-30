@@ -10,7 +10,14 @@ Branchbeam is a browser-based editor for data lineage and change impact reviews.
 - **New project** starts with a measure, report, business rule, dataset, or T-SQL import. Import supports SQL Server table and view definitions and supported `INSERT … SELECT` mappings.
 - **Download project** in the project menu downloads an editable JSON file. Choose **Open project** on the welcome screen or in the project menu and select your saved JSON file. **New project** → **Open saved project** also works.
 
-SQL analysis runs in the browser through the bundled WebAssembly runtime. Branchbeam does not send SQL or project data to a server. The scope of an impact review depends on the SQL and dependencies you add. The exported review contains the relevant graph and evidence notes, so review those notes before sharing it.
+## Share a read-only HTML file
+
+- **Share map** in the project menu previews the entire map, including disconnected objects and all dependency evidence. No proposed change is required. **Include object descriptions** starts unchecked each time. Choose **Download map HTML** to save `Branchbeam-map.html`.
+- **Preview review** shows the impact of a proposed change. Trace an object and enter the change to see the affected reports and relevant dependencies. This review excludes object descriptions.
+
+Both files open offline. Check evidence and any included descriptions for sensitive details before sharing. Neither export includes the imported SQL files.
+
+SQL analysis runs in the browser through the bundled WebAssembly runtime. Branchbeam does not send SQL or project data to a server. The scope of an impact review depends on the SQL and dependencies you add.
 
 ## Build locally
 

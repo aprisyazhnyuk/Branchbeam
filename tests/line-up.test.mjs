@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -188,6 +188,7 @@ test('the full-screen Echo Base canvas keeps layout, inspection and impact indep
   await waitFor(() => evaluate("(() => { const message = document.getElementById('message');" +
     "if (message.classList.contains('error')) throw new Error(message.textContent);" +
     "return !document.getElementById('example-guide').hidden && !document.getElementById('guide-next').disabled; })()"), 'the Echo Base sample');
+  assert.ok(await evaluate("document.getElementById('share-map').hidden"));
   const positions = 'Array.from(document.querySelectorAll("[data-object-id]"), card => [card.title, card.style.left, card.style.top])';
   assert.deepEqual((await evaluate(positions)).map(([label]) => label), [report]);
   for (const count of [2, 3, 4]) {
@@ -652,6 +653,78 @@ test('opening a project shows progress and allows retry without losing autosaved
   assert.equal(await evaluate('document.getElementById("welcome-open").getClientRects().length'), 0);
 }));
 
+async function checkMapDownload(send, directory, evaluate, descriptions = false) {
+  const previewText = await evaluate("document.getElementById('preview-content').textContent");
+  await click(evaluate, 'export-review');
+  const file = join(directory, 'Branchbeam-map.html');
+  const html = await downloaded(file);
+  const reader = await openLocalPage(send, directory, pathToFileURL(file));
+  const map = await reader.evaluate("JSON.parse(document.getElementById('review-data').textContent)");
+  assert.ok(isDeepStrictEqual(Object.keys(map).sort(), ['links', 'mode', 'nodes']));
+  assert.equal(map.mode, 'map');
+  assert.ok(map.nodes.every(node => Object.keys(node).every(key =>
+    ['id', 'label', 'kind', 'incomplete'].includes(key) || (descriptions && key === 'description'))));
+  assert.ok(map.links.every(link => isDeepStrictEqual(Object.keys(link).sort(), ['evidence', 'origin', 'source', 'target'])));
+  assert.ok(await reader.evaluate("document.getElementById('review-content').textContent") === previewText);
+  assert.equal(await reader.evaluate("document.querySelectorAll('.changed, .report-list, .proposal').length"), 0);
+  assert.equal(await reader.evaluate("document.querySelectorAll('.card').length"), map.nodes.length);
+  assert.equal(await reader.evaluate("document.querySelectorAll('.evidence').length"), map.links.length);
+  assert.ok(!html.includes('atlas-runtime-wasm'));
+  await rename(file, join(directory, descriptions ? 'with-descriptions.html' : 'default.html'));
+  return { map, html };
+}
+
+test('share map exports only previewed content with or without a trace', () => withChrome(async (send, directory) => {
+  const { evaluate, page } = await openEditor(send, directory);
+  assert.equal(await evaluate("document.querySelector('#project-menu #share-map')?.textContent"), 'Share map');
+  assert.ok(await evaluate("document.getElementById('share-map').hidden"));
+  await click(evaluate, 'start-project');
+  await click(evaluate, 'picker-import');
+  await submit(evaluate, 'import-form', { 'sql-text': await readFile(fixture, 'utf8') });
+  await closed(evaluate, 'import-dialog');
+  const description = 'Private </script><b>note</b>';
+  const id = await addObject(evaluate, report, 'report', description);
+  await addObject(evaluate, unrelated, 'dataset');
+  const evidence = 'Literal </script> stays visible.';
+  await addLink(evaluate, viewId, id, evidence);
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 390 });
+  await evaluate("document.querySelector('#project-menu summary').click()");
+  assert.ok(await evaluate("document.getElementById('share-map').getClientRects().length"));
+  await click(evaluate, 'share-map');
+  assert.ok(await evaluate("document.querySelector('#preview-content .gap-notice') !== null"));
+  assert.ok(await evaluate("document.querySelector('.preview').scrollWidth <= document.querySelector('.preview').clientWidth"));
+  const first = await checkMapDownload(send, directory, evaluate);
+  assert.ok(first.map.nodes.some(node => node.label === unrelated));
+  assert.ok(first.map.links.some(link => link.evidence === evidence));
+  assert.ok(!first.html.includes('Private') && !first.html.includes('create view dbo.DepartureChecks'));
+  const close = "document.querySelector('#preview-dialog [data-close]').click()";
+  await evaluate(close);
+  await page('Emulation.setDeviceMetricsOverride', viewport);
+  await evaluate("document.querySelector('[data-object-id=\"" + id + "\"]').click()");
+  await evaluate("Array.from(document.querySelectorAll('#object-detail button')).find(b => b.textContent === 'Trace impact').click()");
+  await waitFor(() => evaluate("!!document.getElementById('change-summary')"), 'trace');
+  await evaluate("document.getElementById('change-summary').value = " + JSON.stringify(change));
+  await evaluate("document.getElementById('change-summary').dispatchEvent(new Event('input', { bubbles: true }))");
+  await click(evaluate, 'share-map');
+  await click(evaluate, 'include-descriptions');
+  const second = await checkMapDownload(send, directory, evaluate, true);
+  assert.equal(second.map.nodes.find(node => node.id === id).description, description);
+  assert.ok(!second.html.includes(change));
+  assert.ok(await evaluate("document.querySelector('#preview-content .descriptions p').textContent") === description);
+  await evaluate(close);
+  await click(evaluate, 'share-map');
+  assert.equal(await evaluate("document.getElementById('include-descriptions').checked"), false);
+  assert.equal(await evaluate("document.querySelector('#preview-content .descriptions')"), null);
+  await evaluate(close);
+  assert.equal(await evaluate("document.getElementById('change-summary').value"), change);
+  await click(evaluate, 'preview-button');
+  await waitFor(() => evaluate("document.getElementById('preview-dialog').open"), 'impact review');
+  assert.ok(await evaluate("document.getElementById('map-options').hidden"));
+  await click(evaluate, 'export-review');
+  const impact = await downloaded(join(directory, 'Branchbeam-review.html'));
+  assert.ok(impact.includes(change) && !impact.includes(unrelated) && !impact.includes('Private'));
+}));
+
 const localProject = process.env.BRANCHBEAM_LOCAL_PROJECT;
 if (localProject !== undefined) test('local regression project preserves routing, scope and editable data offline', () =>
   withChrome(async (send, directory) => {
@@ -695,6 +768,18 @@ if (localProject !== undefined) test('local regression project preserves routing
         assert.deepEqual(targets, ['2', '3', '5', '7']);
       }
     }
+    const beforeSharing = await evaluate(traceAndLayout);
+    await click(evaluate, 'share-map');
+    const standard = await checkMapDownload(send, directory, evaluate);
+    assert.equal(standard.map.nodes.length, 12);
+    assert.equal(standard.map.links.length, 11);
+    assert.equal(standard.map.nodes.filter(node => node.kind === 'report').length, 3);
+    assert.ok(original.nodes.every(node => !standard.html.includes(node.description)));
+    await click(evaluate, 'include-descriptions');
+    const detailed = await checkMapDownload(send, directory, evaluate, true);
+    assert.ok(original.nodes.every(node => detailed.map.nodes.find(item => item.id === node.id)?.description === node.description));
+    await evaluate('document.querySelector("#preview-dialog [data-close]").click()');
+    assert.ok(isDeepStrictEqual(await evaluate(traceAndLayout), beforeSharing), 'sharing changed the trace or layout');
     await click(evaluate, 'preview-button');
     await waitFor(() => evaluate('document.getElementById("preview-dialog").open'), 'review');
     await checkDiagram(evaluate, '#preview-content', model);

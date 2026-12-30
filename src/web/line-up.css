@@ -82,7 +82,10 @@ dialog .actions { justify-content: flex-end; }
 .page > footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
 .review-section { margin-top: 20px; }
 .review-section h2 { margin-bottom: 6px; }
-.review-section .gap-notice { margin-top: 12px; }
+#map-options label { display: flex; align-items: center; gap: var(--space-2); margin-top: 10px; }
+#include-descriptions { width: 1rem; height: 1rem; flex: none; accent-color: var(--ink); }
+.descriptions h3 { font-size: 1rem; margin: 12px 0 4px; }
+#preview-content > .gap-notice, #review-content > .gap-notice, .review-section .gap-notice { margin-top: 12px; }
 .proposal .summary { max-width: 70ch; }
 .summary, footer, .report-list, .gap-list { overflow-wrap: anywhere; }
 .summary, pre { white-space: pre-wrap; }

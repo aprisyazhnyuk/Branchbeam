@@ -42,6 +42,18 @@
         return ids;
     }
 
+    function mapScope(graph, includeDescriptions = false) {
+        return {
+            mode: 'map',
+            nodes: graph.nodes.map(({ id, label, kind, incomplete, description }) => {
+                const node = { id, label, kind, incomplete };
+                if (includeDescriptions && description) node.description = description;
+                return node;
+            }),
+            links: graph.links.map(({ source, target, origin, evidence }) => ({ source, target, origin, evidence })),
+        };
+    }
+
     function reviewScope(graph, changedId, summary) {
         const changed = graph.nodes.find(node => node.id === changedId && node.kind !== 'missing');
         if (!changed) return null;
@@ -405,6 +417,23 @@
 
     function renderReview(host, review) {
         const byId = new Map(review.nodes.map(node => [node.id, node]));
+        if (review.mode === 'map') {
+            const objects = review.nodes.length, links = review.links.length;
+            host.replaceChildren(element('h1', '', 'Full dependency map'),
+                element('p', 'muted', objects + (objects === 1 ? ' object' : ' objects') + ' · ' +
+                    links + (links === 1 ? ' dependency' : ' dependencies')));
+            appendChecks(host, review.nodes);
+            appendLineage(host, review, byId);
+            const described = review.nodes.filter(node => node.description);
+            if (described.length) {
+                const section = element('section', 'review-section descriptions');
+                section.append(element('h2', '', 'Object descriptions'));
+                for (const node of described)
+                    section.append(element('h3', 'summary', node.label), element('p', 'summary', node.description));
+                host.append(section);
+            }
+            return;
+        }
         const changed = byId.get(review.changedId);
         const proposal = element('section', 'review-section proposal');
         proposal.append(element('h2', '', 'Proposed change'), element('p', 'summary', review.summary));
@@ -418,16 +447,24 @@
         } else {
             impact.append(element('p', 'muted', 'No downstream reports are linked in this review.'));
         }
-        const gaps = review.nodes.filter(node => node.kind === 'missing' || node.incomplete);
+        appendChecks(impact, review.nodes);
+        host.append(impact, element('p', 'muted small',
+            'This review covers dependencies from the imported SQL and links recorded by the analyst.'));
+        appendLineage(host, review, byId);
+    }
+
+    function appendChecks(host, nodes) {
+        const gaps = nodes.filter(node => node.kind === 'missing' || node.incomplete);
         if (gaps.length) {
             const checks = element('section', 'gap-notice');
             const list = element('ul', 'gap-list');
             for (const node of gaps) list.append(element('li', '', node.label));
             checks.append(element('h2', '', 'Dependencies to verify'), list);
-            impact.append(checks);
+            host.append(checks);
         }
-        host.append(impact, element('p', 'muted small',
-            'This review covers dependencies from the imported SQL and links recorded by the analyst.'));
+    }
+
+    function appendLineage(host, review, byId) {
         const lineage = element('section', 'review-section');
         const legend = element('div', 'map-legend');
         legend.setAttribute('aria-label', 'Dependency types');
@@ -457,7 +494,7 @@
         host.append(evidence);
     }
 
-    window.LineUpReview = { kinds, origins, element, sqlGraph, reviewScope, layoutGraph, drawGraph, renderReview };
+    window.LineUpReview = { kinds, origins, element, sqlGraph, mapScope, reviewScope, layoutGraph, drawGraph, renderReview };
     const exported = document.getElementById('review-data');
     if (exported) renderReview(document.getElementById('review-content'), JSON.parse(exported.textContent));
 })();

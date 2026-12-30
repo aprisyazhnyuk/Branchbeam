@@ -20,6 +20,7 @@
           <button type="button" id="rename-project" disabled>Rename project</button>
           <button type="button" id="open-project" disabled>Open project</button>
           <button type="button" id="save-project" disabled>Download project</button>
+          <button type="button" id="share-map" hidden disabled>Share map</button>
           <button type="button" id="about-button" disabled>About Branchbeam</button>
         </div>
       </details>
@@ -173,6 +174,10 @@
     </form>
   </dialog>
   <dialog id="preview-dialog" class="preview" aria-label="Preview review">
+    <div id="map-options" hidden>
+      <p>This file includes every object and all dependency evidence, even outside a trace. Check the notes before sharing.</p>
+      <label><input type="checkbox" id="include-descriptions"> Include object descriptions</label>
+    </div>
     <div id="preview-content"></div>
     <p class="muted small">The export includes the visible graph and evidence notes. Imported SQL stays in the editable project.</p>
     <div class="actions"><button type="button" data-close>Back to editor</button><button type="button" id="export-review" class="primary">Download HTML</button></div>

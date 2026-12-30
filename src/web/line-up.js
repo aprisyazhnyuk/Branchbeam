@@ -1,7 +1,7 @@
 /* Branchbeam's offline authoring workflow. */
 (() => {
     'use strict';
-    const { kinds, origins, element, sqlGraph, reviewScope, layoutGraph, drawGraph, renderReview } = window.LineUpReview;
+    const { kinds, origins, element, sqlGraph, mapScope, reviewScope, layoutGraph, drawGraph, renderReview } = window.LineUpReview;
     const adapter = window.SQLAtlasLocal;
     const example = window.LineUpExample;
     const $ = id => document.getElementById(id);
@@ -85,6 +85,7 @@
         $('start-project').disabled = disabled;
         $('welcome-open').disabled = disabled;
         $('load-example').disabled = disabled;
+        $('share-map').hidden = guided || !current.nodes.length;
         $('preview-button').hidden = !scope || guided;
         $('preview-button').disabled = disabled || !state.summary.trim();
         $('preview-button').title = state.summary.trim() ? '' : 'Enter a proposed change to preview this review';
@@ -387,7 +388,8 @@
     }
 
     function standalone(review) {
-        const doc = document.implementation.createHTMLDocument('Branchbeam review');
+        const map = review.mode === 'map';
+        const doc = document.implementation.createHTMLDocument(map ? 'Branchbeam dependency map' : 'Branchbeam review');
         doc.documentElement.lang = 'en';
         const policy = doc.createElement('meta');
         policy.httpEquiv = 'Content-Security-Policy';
@@ -401,7 +403,7 @@
         doc.head.append(doc.importNode(document.querySelector('link[rel="icon"]'), true));
         doc.head.append(doc.importNode(document.querySelector('head style'), true));
         const top = element('header', 'topbar');
-        top.append(element('span', 'brand', 'Branchbeam'), element('span', 'muted small', 'Read-only review'));
+        top.append(element('span', 'brand', 'Branchbeam'), element('span', 'muted small', map ? 'Read-only map' : 'Read-only review'));
         const page = element('main', 'page');
         const body = element('article', 'panel');
         body.id = 'review-content';
@@ -580,19 +582,41 @@
     $('remove-link').addEventListener('click', () => act(async () => {
         await commit({ ...state, links: state.links.filter(link => link.id !== editingLink) });
     }, { dialog: $('link-dialog') }));
+    function showPreview() {
+        const map = preview.mode === 'map';
+        $('map-options').hidden = !map;
+        $('include-descriptions').checked = false;
+        $('export-review').textContent = map ? 'Download map HTML' : 'Download HTML';
+        const dialog = $('preview-dialog');
+        dialog.setAttribute('aria-label', map ? 'Share map' : 'Preview review');
+        renderReview($('preview-content'), preview);
+        dialog.showModal();
+        dialog.scrollTop = 0;
+    }
+
+    $('share-map').addEventListener('click', () => {
+        if (guideIndex !== null || !current.nodes.length) return;
+        preview = mapScope(current);
+        showPreview();
+    });
+    $('include-descriptions').addEventListener('change', event => {
+        preview = mapScope(current, event.target.checked);
+        renderReview($('preview-content'), preview);
+    });
+
     function previewReview() {
         act(async () => {
             await commit(state);
             preview = reviewScope(graph(), state.changedId, state.summary.trim());
-            renderReview($('preview-content'), preview);
-            $('preview-dialog').showModal();
+            showPreview();
             examplePreviewed = guideIndex !== null;
         });
     }
     $('preview-button').addEventListener('click', previewReview);
     $('guide-preview').addEventListener('click', previewReview);
     $('export-review').addEventListener('click', () => {
-        download('Branchbeam-review.html', standalone(preview), 'text/html;charset=utf-8');
+        const filename = preview.mode === 'map' ? 'Branchbeam-map.html' : 'Branchbeam-review.html';
+        download(filename, standalone(preview), 'text/html;charset=utf-8');
     });
     $('load-example').addEventListener('click', async event => {
         const button = event.currentTarget, label = button.textContent;
