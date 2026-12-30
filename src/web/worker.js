@@ -12,7 +12,7 @@ async function atlasInitialize(resources) {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
         const file = files.get(url);
         if (!file)
-            throw new Error('Network access is disabled in SQL Atlas.');
+            throw new Error('Network access is disabled in Branchbeam.');
         return new Response(file[0], { headers: { 'Content-Type': file[1] } });
     };
     self.postMessage({ progress: 'Starting the SQL analyzer…' });

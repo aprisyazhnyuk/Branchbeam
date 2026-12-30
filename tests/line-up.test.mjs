@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { click, openLocalPage, setFiles, waitFor, withChrome } from './offline-browser.mjs';
 
 const editor = pathToFileURL(resolve(process.env.LINE_UP_HTML || 'outputs/Branchbeam.html'));
@@ -139,7 +140,10 @@ test('Branchbeam reopens the editable review and exports only the focused Echo B
     assert.ok(!html.includes(privateDescription));
     assert.ok(!html.includes('create view dbo.DepartureChecks'));
     assert.ok(!html.includes('atlas-runtime-wasm'));
-    assert.ok(html.includes('Anton Prisiazhniuk'));
+    assert.ok(html.includes('Branchbeam by Anton Prisiazhniuk'));
+    assert.ok(html.includes('https://github.com/aprisyazhnyuk/Branchbeam'));
+    const about = await evaluate("document.getElementById('about-dialog').textContent");
+    for (const name of ['SQLGlot', 'Pyodide', 'CPython']) assert.ok(about.includes(name));
 
     const reader = await openLocalPage(send, directory, pathToFileURL(exported));
     assert.deepEqual(await reader.evaluate("Array.from(document.querySelectorAll('.report-list li'), node => node.textContent)"), [report]);
@@ -269,3 +273,446 @@ test('the full-screen Echo Base canvas keeps layout, inspection and impact indep
   assert.equal(await evaluate("document.getElementById('empty-graph').hidden"), false);
   assert.equal((await evaluate(positions)).length, 0);
 }));
+
+function cardIntersections(host, graph, clearance) {
+  const cards = Array.from(host.querySelectorAll('.card'), (card, index) => ({
+    id: card.dataset.objectId || graph.nodes[index].id,
+    left: card.offsetLeft, top: card.offsetTop,
+    right: card.offsetLeft + card.offsetWidth, bottom: card.offsetTop + card.offsetHeight,
+  }));
+  const groups = host.querySelectorAll('g.dependency');
+  if (cards.length !== graph.nodes.length || groups.length !== graph.links.length)
+    throw new Error('Unexpected diagram size');
+
+  const hits = [];
+  for (const [index, group] of groups.entries()) {
+    const { source, target } = graph.links[index];
+    const paths = group.querySelectorAll('.edge, .edge-stem, .arrow');
+    if (paths.length !== 3) throw new Error('Incomplete arrow');
+    for (const path of paths) {
+      // half a sample step bounds the distance to any intervening point
+      const length = path.getTotalLength(), steps = Math.ceil(length * 2);
+      const margin = clearance + (path.matches('.arrow') ? 0 : 5) + .25;
+      const box = path.getBBox();
+      const near = cards.filter(card => box.x <= card.right + margin && box.x + box.width >= card.left - margin &&
+        box.y <= card.bottom + margin && box.y + box.height >= card.top - margin);
+      for (let step = 0; step <= steps && near.length; step++) {
+        const { x, y } = path.getPointAtLength(length * step / steps);
+        for (let i = near.length - 1; i >= 0; i--) {
+          const card = near[i];
+          const port = card.id === source || card.id === target;
+          const atSource = card.id === source && x >= card.right - .01 && Math.abs(y - paths[0].getPointAtLength(0).y) <= 5;
+          const atTarget = card.id === target && x <= card.left + .01 && Math.abs(y - paths[1].getPointAtLength(0).y) <= 5;
+          if (atSource || atTarget) continue;
+          const pad = port ? 5 : margin;
+          if (x < card.left - pad || x > card.right + pad || y < card.top - pad || y > card.bottom + pad) continue;
+          hits.push([index, cards.indexOf(card)]);
+          near.splice(i, 1);
+        }
+      }
+    }
+  }
+  return hits;
+}
+
+async function checkDiagram(evaluate, selector, graphExpression) {
+  const hits = await evaluate('(' + cardIntersections + ')(document.querySelector("' +
+    selector + '"), ' + graphExpression + ', 8)');
+  assert.deepEqual(hits, [], selector + ' has arrow/card intersections (edge and card indices)');
+}
+
+async function checkOfflineReview(send, directory, evaluate) {
+  await click(evaluate, 'export-review');
+  const exported = join(directory, 'Branchbeam-review.html');
+  const html = await downloaded(exported);
+  const reader = await openLocalPage(send, directory, pathToFileURL(exported));
+  await waitFor(() => reader.evaluate('!!document.querySelector("#review-content .graph")'), 'offline diagram');
+  await checkDiagram(reader.evaluate, '#review-content', 'JSON.parse(document.getElementById("review-data").textContent)');
+  return { html, reader };
+}
+
+const viewport = { width: 1363, height: 936, deviceScaleFactor: 1, mobile: false };
+
+test('SQL routes avoid unrelated cards in the editor and impact preview', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', viewport);
+  await click(evaluate, 'start-project');
+  await click(evaluate, 'picker-import');
+  const sql = `use Sample;
+go
+create table dbo.Accounts (account_id int not null primary key);
+go
+create table dbo.Regions (account_id int not null primary key, region_id int not null);
+go
+create view dbo.EligibleAccounts as
+    select account_id
+    from dbo.Accounts;
+go
+create view dbo.SummaryByAccount as
+    select
+        a.account_id,
+        r.region_id
+    from dbo.EligibleAccounts as a
+    inner join dbo.Regions as r on r.account_id = a.account_id;`;
+  await submit(evaluate, 'import-form', { 'sql-text': sql });
+  await closed(evaluate, 'import-dialog');
+  const model = 'LineUpReview.sqlGraph(SQLAtlasLocal.project.snapshot)';
+  assert.equal(await evaluate('document.querySelectorAll("#author-graph .dependency.sql").length'), 3);
+  await checkDiagram(evaluate, '#author-graph', model);
+  const point = await evaluate(`(() => {
+    const path = document.querySelectorAll('#author-graph .edge')[2];
+    const p = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM());
+    return { x: p.x, y: p.y };
+  })()`);
+  await page('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+  assert.equal(await evaluate('getComputedStyle(document.querySelectorAll(".edge")[2]).strokeWidth'), '3px');
+  await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await evaluate('document.querySelectorAll("[data-link-index]")[2].focus()');
+  assert.equal(await evaluate('getComputedStyle(document.querySelectorAll(".edge-casing")[2]).strokeWidth'), '10px');
+  await checkDiagram(evaluate, '#author-graph', model);
+  await evaluate('document.querySelector("[title$=SummaryByAccount]").click()');
+  await evaluate('[...document.querySelectorAll("#object-detail button")].find(b => b.textContent === "Trace impact").click()');
+  await waitFor(() => evaluate('!!document.getElementById("change-summary")'), 'trace');
+  await evaluate('document.getElementById("change-summary").value = "Check the region mapping";' +
+    'document.getElementById("change-summary").dispatchEvent(new Event("input"))');
+  await click(evaluate, 'preview-button');
+  await waitFor(() => evaluate('document.getElementById("preview-dialog").open'), 'review');
+  await checkDiagram(evaluate, '#preview-content', model);
+  await checkOfflineReview(send, directory, evaluate);
+}));
+
+test('long, grouped and returning arrows stay clear and selectable', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 1080 });
+  const project = await evaluate('SQLAtlasLocal.project');
+  const links = ['ab', 'bc', 'cd', 'ad', 'ed', 'fa', 'hg', 'gd', 'da'];
+  project.line_up = {
+    nodes: [...'abcdefg'].map(label => ({ id: 'manual:' + label, label, kind: 'dataset' })),
+    links: links.map(id => ({ id, source: 'manual:' + id[0], target: 'manual:' + id[1], evidence: id })),
+    changedId: 'manual:d', summary: 'Check the downstream totals',
+  };
+  const filename = join(directory, 'grouped.lineage.json');
+  await writeFile(filename, JSON.stringify(project));
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(() => evaluate('!!document.querySelector(".card.changed")'), 'grouped project');
+  const model = '({ nodes: [...SQLAtlasLocal.project.line_up.nodes, {id:"manual:h"}], links: SQLAtlasLocal.project.line_up.links })';
+  await checkDiagram(evaluate, '#author-graph', model);
+  const bounds = await evaluate(`(() => {
+    const host = document.getElementById('author-graph').getBoundingClientRect();
+    const svg = document.querySelector('.graph svg').getBoundingClientRect();
+    const paths = [...document.querySelectorAll('.edge')];
+    return paths.every(path => {
+      const r = path.getBoundingClientRect();
+      return [host, svg].every(b => r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom);
+    });
+  })()`);
+  assert.ok(bounds, 'fit includes the return lane');
+  const ports = await evaluate('[...document.querySelectorAll(".dependency .arrow")].map(p => p.getAttribute("d"))');
+  assert.equal(new Set(ports).size, links.length);
+  for (const zoom of ['fit-all', 'zoom-reset']) {
+    await click(evaluate, zoom);
+    for (const index of [3, 4, 8]) {
+      const point = await evaluate(`(() => {
+        const path = document.querySelectorAll('.edge')[${index}];
+        const p = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM());
+        return { x: p.x, y: p.y };
+      })()`);
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
+        await page('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+      assert.equal(await evaluate('document.querySelector(".dependency[aria-pressed=true]")?.dataset.linkIndex'), String(index));
+      await click(evaluate, 'close-inspector');
+    }
+  }
+  await evaluate('document.querySelectorAll(".dependency")[7].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }))');
+  assert.equal(await evaluate('document.querySelector(".dependency[aria-pressed=true]").dataset.linkIndex'), '7');
+  await click(evaluate, 'preview-button');
+  await waitFor(() => evaluate('document.getElementById("preview-dialog").open'), 'review');
+  await checkDiagram(evaluate, '#preview-content', model);
+  await checkOfflineReview(send, directory, evaluate);
+}));
+
+test('unrelated long routes have separate vertical tracks', () => withChrome(async (send, directory) => {
+  const { evaluate } = await openEditor(send, directory);
+  const tracks = await evaluate(`(() => {
+    const nodes = [...'abcdefghijkl'].map(id => ({ id, label: id, kind: 'dataset' }));
+    const links = 'ab bc de ef gh hi jk kl gc jf'.split(' ').map(([source, target]) =>
+      ({ source, target, origin: 'manual' }));
+    document.body.classList.remove('landing');
+    const host = document.getElementById('author-graph');
+    LineUpReview.drawGraph(host, { nodes, links });
+    const paths = host.querySelectorAll('.edge');
+    const simple = paths[0].getBBox();
+    if (simple.width <= 0 || simple.height !== 0) throw new Error('A clear horizontal route was diverted');
+    return [paths[8], paths[9]].map(path => {
+      const start = path.getPointAtLength(0);
+      const points = [];
+      const length = path.getTotalLength();
+      for (let i = 0; i < length; i++) {
+        const p = path.getPointAtLength(i);
+        if (p.x <= start.x + 60 && p.y >= 240 && p.y <= 260) points.push(p.x);
+      }
+      return points;
+    });
+  })()`);
+  assert.ok(!tracks[0].some(x => tracks[1].some(other => Math.abs(x - other) < 2.25)),
+    'unrelated links must not merge in the first gutter');
+}));
+
+async function inspectConnections(evaluate, id, direction) {
+  return evaluate(`(() => {
+    const card = [...document.querySelectorAll('[data-object-id]')].find(c => c.dataset.objectId === ${JSON.stringify(id)});
+    card.click();
+    const summary = [...document.querySelectorAll('.connection-groups summary')]
+      .find(el => el.textContent.startsWith('${direction}'));
+    summary.click();
+    return [...summary.parentElement.querySelectorAll('.connection')].map(row => ({
+      name: row.querySelector('.connection-name').textContent,
+      origin: row.querySelector('.origin').textContent,
+      evidence: row.querySelector('.summary').textContent,
+    }));
+  })()`);
+}
+
+test('inspect inputs together across SQL, unresolved and analyst links', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', viewport);
+  await click(evaluate, 'start-project');
+  await click(evaluate, 'picker-import');
+  const sql = `use Sample;
+go
+create table dbo.Sales (sale_id int not null primary key);
+go
+create view dbo.Activity as
+    select sale_id from dbo.Sales
+    union all
+    select sale_id from archive.Sales;`;
+  await submit(evaluate, 'import-form', { 'sql-text': sql });
+  await closed(evaluate, 'import-dialog');
+  const view = 'sample.dbo.activity';
+  const output = await addObject(evaluate, 'Activity report', 'report');
+  const source = await addObject(evaluate, 'Correction file', 'dataset');
+  const note = '<strong>Manual</strong>\n'.padEnd(1000, 'x');
+  await addLink(evaluate, view, output, 'Show all transactions.');
+  await addLink(evaluate, source, view, note);
+  const rows = await inspectConnections(evaluate, view, 'Upstream');
+  assert.equal(rows.length, 3);
+  assert.ok(rows.some(row => row.name === 'Sample.dbo.Sales' && row.origin === 'From SQL' &&
+    row.evidence === 'The target references this source in its imported T-SQL.'));
+  assert.ok(rows.some(row => /archive\.Sales$/i.test(row.name) && row.origin === 'Unresolved' &&
+    row.evidence.includes('source definition is missing')));
+  assert.deepEqual(rows[2], { name: 'Correction file', origin: 'Analyst link', evidence: note });
+  assert.equal(await evaluate('document.querySelector(".connection strong")'), null);
+
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 390, height: 820 });
+  assert.ok(await evaluate(`(() => {
+    const panel = document.getElementById('object-detail');
+    const note = document.querySelectorAll('.connection .summary')[2];
+    return panel.scrollWidth <= panel.clientWidth && note.clientHeight > 0 &&
+      note.scrollHeight <= note.clientHeight && note.scrollWidth <= note.clientWidth;
+  })()`));
+  await evaluate('document.querySelectorAll(".connection .connection-link")[2].focus()');
+  const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await page('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r' });
+  await page('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  assert.equal(await evaluate('document.getElementById("inspection-title").textContent'), 'Correction file → Sample.dbo.Activity');
+  assert.equal(await evaluate('document.activeElement.id'), 'close-inspector');
+  assert.equal(await evaluate('document.getElementById("object-detail").scrollTop'), 0);
+  await click(evaluate, 'close-inspector');
+  assert.equal(await evaluate('document.activeElement.dataset.linkIndex'), '3');
+
+  await page('Emulation.setDeviceMetricsOverride', viewport);
+  const downstream = await inspectConnections(evaluate, view, 'Downstream');
+  assert.deepEqual(downstream, [{ name: 'Activity report', origin: 'Analyst link', evidence: 'Show all transactions.' }]);
+  const point = await evaluate(`(() => {
+    const r = document.querySelector('details[open] .connection-link').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
+    await page('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  assert.equal(await evaluate('document.getElementById("inspection-title").textContent'), 'Sample.dbo.Activity → Activity report');
+  for (const type of ['keyDown', 'keyUp'])
+    await page('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  assert.equal(await evaluate('document.activeElement.dataset.linkIndex'), '2');
+
+  await inspectConnections(evaluate, view, 'Downstream');
+  await evaluate('document.querySelector("details[open] .connection-name").click()');
+  assert.equal(await evaluate('document.getElementById("inspection-title").textContent'), 'Activity report');
+  await inspectConnections(evaluate, view, 'Downstream');
+  await evaluate('document.querySelector("details[open] .connection-link").click()');
+  await evaluate('document.querySelector("#inspector-content .actions button").click()');
+  assert.equal(await evaluate('document.getElementById("link-evidence").value'), 'Show all transactions.');
+  await submit(evaluate, 'link-form', { 'link-evidence': 'Use only approved transactions.' });
+  await closed(evaluate, 'link-dialog');
+  assert.equal((await inspectConnections(evaluate, output, 'Upstream'))[0].evidence, 'Use only approved transactions.');
+}));
+
+test('starting a trace after a long description keeps the focused change visible', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await click(evaluate, 'start-project');
+  await closePicker(evaluate);
+  await addObject(evaluate, 'Cutoff', 'rule', 'Check the effective date. '.repeat(32));
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 390, height: 820 });
+  await evaluate(`(() => {
+    const trace = document.querySelector('#object-detail .actions .primary');
+    trace.scrollIntoView({ block: 'nearest' });
+    trace.click();
+  })()`);
+  await waitFor(() => evaluate('document.activeElement.id === "change-summary"'), 'change field focus');
+  assert.ok(await evaluate(`(() => {
+    const field = document.activeElement.getBoundingClientRect();
+    const panel = document.getElementById('object-detail').getBoundingClientRect();
+    return field.top >= panel.top && field.bottom <= panel.bottom;
+  })()`), 'the focused change field should be in view');
+}));
+
+async function trackFilePicker(evaluate) {
+  await evaluate(`(() => {
+    window.fileRequests = 0;
+    document.getElementById('project-file').addEventListener('click', event => {
+      event.preventDefault();
+      window.fileRequests++;
+    });
+  })()`);
+}
+
+test('open from welcome reaches the file picker directly with the keyboard', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 320, height: 568 });
+  assert.equal(await evaluate('document.querySelector("#empty-graph #welcome-open")?.textContent'), 'Open project');
+  assert.ok(await evaluate(`[...document.querySelectorAll('#empty-graph button')].every(button => {
+    const r = button.getBoundingClientRect();
+    return !button.disabled && r.width > 0 && r.left >= 0 && r.right <= innerWidth &&
+      r.top >= 0 && r.bottom <= innerHeight && button.scrollWidth <= button.clientWidth;
+  })`));
+  await trackFilePicker(evaluate);
+  await evaluate('document.getElementById("welcome-open").focus()');
+  const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await page('Input.dispatchKeyEvent', { type: 'keyDown', ...enter, text: '\r' });
+  await page('Input.dispatchKeyEvent', { type: 'keyUp', ...enter });
+  assert.equal(await evaluate('window.fileRequests'), 1);
+  await evaluate('document.getElementById("project-file").dispatchEvent(new Event("cancel"))');
+  assert.equal(await evaluate('document.querySelector("dialog[open]")'), null);
+  assert.equal(await evaluate('document.getElementById("message").textContent'), '');
+  assert.equal(await evaluate('document.getElementById("welcome-open").disabled'), false);
+  await click(evaluate, 'start-project');
+  await click(evaluate, 'picker-open');
+  assert.equal(await evaluate('window.fileRequests'), 2);
+  assert.equal(await evaluate('document.querySelector("dialog[open]")'), null);
+}));
+
+test('opening a project shows progress and allows retry without losing autosaved work', () => withChrome(async (send, directory) => {
+  const { page, evaluate } = await openEditor(send, directory);
+  await page('Emulation.setDeviceMetricsOverride', { ...viewport, width: 320, height: 568 });
+  const filename = join(directory, 'sample.lineage.json');
+  const project = await evaluate('SQLAtlasLocal.project');
+  project.line_up = {
+    nodes: [{ id: 'manual:report', kind: 'report', label: 'Sales summary' }],
+    links: [], changedId: null, summary: '',
+  };
+  await writeFile(filename, '{');
+  // pause only the first file read so the loading check has no timing dependency
+  await evaluate(`document.getElementById('project-file').addEventListener('change', event => {
+    const file = event.target.files[0];
+    const read = file.text.bind(file);
+    file.text = () => new Promise(resolve => { window.finishRead = () => resolve(read()); });
+  }, { capture: true, once: true })`);
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(() => evaluate('!!window.finishRead'), 'pending file read');
+  assert.equal(await evaluate('document.querySelector("#message[role=status]").innerText'), 'Opening project…');
+  assert.ok(await evaluate(`(() => {
+    const r = document.getElementById('message').getBoundingClientRect();
+    return r.height > 0 && r.bottom <= innerHeight && r.top >= document.getElementById('empty-graph').getBoundingClientRect().bottom;
+  })()`));
+  assert.ok(await evaluate('[...document.querySelectorAll("#empty-graph button")].every(b => b.disabled)'));
+  await trackFilePicker(evaluate);
+  await click(evaluate, 'welcome-open');
+  assert.equal(await evaluate('window.fileRequests'), 0);
+  await evaluate('window.finishRead()');
+  const errorVisible = () => evaluate(`(() => {
+    const message = document.querySelector('#message.error');
+    return !!message?.getClientRects().length && message.textContent && !document.getElementById('start-project').disabled;
+  })()`);
+  await waitFor(errorVisible, 'visible JSON error');
+  assert.equal(await evaluate('document.getElementById("welcome-open").disabled'), false);
+  await writeFile(filename, JSON.stringify(project));
+  await click(evaluate, 'welcome-open');
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(() => evaluate('document.querySelector(".card")?.title === "Sales summary"'), 'retry with corrected file');
+  assert.equal(await evaluate('document.getElementById("message").textContent'), 'Project opened.');
+  await writeFile(filename, JSON.stringify({ ...project, line_up: { nodes: [] } }));
+  await click(evaluate, 'open-project');
+  assert.equal(await evaluate('window.fileRequests'), 2);
+  await setFiles(page, '#project-file', [filename]);
+  await waitFor(errorVisible, 'invalid review data error');
+  assert.match(await evaluate('document.getElementById("message").textContent'), /invalid Branchbeam review data/);
+  assert.equal(await evaluate('document.querySelector(".card").title'), 'Sales summary');
+  await page('Page.reload');
+  await waitFor(() => evaluate('document.querySelector(".card")?.title === "Sales summary"'), 'intact autosave');
+  assert.equal(await evaluate('document.getElementById("welcome-open").getClientRects().length'), 0);
+}));
+
+const localProject = process.env.BRANCHBEAM_LOCAL_PROJECT;
+if (localProject !== undefined) test('local regression project preserves routing, scope and editable data offline', () =>
+  withChrome(async (send, directory) => {
+    const original = JSON.parse(await readFile(localProject, 'utf8')).line_up;
+    assert.deepEqual([original.nodes.length, original.links.length], [12, 11]);
+    const { page, evaluate } = await openEditor(send, directory);
+    await page('Emulation.setDeviceMetricsOverride', viewport);
+    await trackFilePicker(evaluate);
+    await click(evaluate, 'welcome-open');
+    assert.equal(await evaluate('window.fileRequests'), 1);
+    await setFiles(page, '#project-file', [resolve(localProject)]);
+    await waitFor(() => evaluate('document.querySelectorAll(".card").length === 12'), 'local project');
+    assert.equal(await evaluate('document.getElementById("impact-summary").textContent'), '3 reports to review');
+    const traceAndLayout = `[document.querySelector('.card.changed')?.dataset.objectId,
+      document.getElementById('impact-summary').textContent, document.querySelector('.graph-world').style.transform,
+      ...Array.from(document.querySelectorAll('[data-object-id]'), c => [c.style.left, c.style.top])]`;
+    const initial = await evaluate(traceAndLayout);
+    const labels = new Map(original.nodes.map(node => [node.id, node.label]));
+    for (const node of original.nodes) {
+      for (const [direction, end, other] of [['Upstream', 'target', 'source'], ['Downstream', 'source', 'target']]) {
+        const links = original.links.filter(link => link[end] === node.id);
+        if (!links.length) continue;
+        const rows = await inspectConnections(evaluate, node.id, direction);
+        const expected = links.map(link => ({ name: labels.get(link[other]), origin: 'Analyst link', evidence: link.evidence }));
+        assert.ok(isDeepStrictEqual(rows, expected), direction + ' evidence differs from the original');
+      }
+    }
+    await click(evaluate, 'close-inspector');
+    assert.ok(isDeepStrictEqual(await evaluate(traceAndLayout), initial), 'inspection changed the trace or layout');
+    const model = 'SQLAtlasLocal.project.line_up';
+    for (const zoom of ['fit-all', 'zoom-reset']) {
+      await click(evaluate, zoom);
+      await checkDiagram(evaluate, '#author-graph', model);
+      if (zoom === 'fit-all') {
+        // the last bend of each long input must hit its own path even when the map is scaled
+        const targets = await evaluate(`[2, 3, 5, 7].map(index => {
+          const path = document.querySelectorAll('#author-graph .edge')[index];
+          const point = path.getPointAtLength(path.getTotalLength() - 45).matrixTransform(path.getScreenCTM());
+          return document.elementFromPoint(point.x, point.y)?.closest('[data-link-index]')?.dataset.linkIndex;
+        })`);
+        assert.deepEqual(targets, ['2', '3', '5', '7']);
+      }
+    }
+    await click(evaluate, 'preview-button');
+    await waitFor(() => evaluate('document.getElementById("preview-dialog").open'), 'review');
+    await checkDiagram(evaluate, '#preview-content', model);
+    const { html, reader } = await checkOfflineReview(send, directory, evaluate);
+    assert.ok(!html.includes('atlas-runtime-wasm'));
+    assert.ok(original.nodes.every(node => !html.includes(node.description)));
+    const notes = await reader.evaluate('[...document.querySelectorAll(".evidence p")].map(p => p.textContent)');
+    assert.equal(notes.length, 11);
+    assert.ok(original.links.every(link => notes.includes(link.evidence)));
+    assert.equal(await reader.evaluate('document.querySelectorAll(".report-list li").length'), 3);
+
+    await evaluate('document.querySelector("#preview-dialog [data-close]").click()');
+    await click(evaluate, 'save-project');
+    const saved = join(directory, 'Branchbeam.lineage.json');
+    assert.ok(isDeepStrictEqual(JSON.parse(await downloaded(saved)).line_up, original), 'editable export changed');
+    const reopened = await openEditor(send, directory);
+    await setFiles(reopened.page, '#project-file', [saved]);
+    await waitFor(() => reopened.evaluate('!!document.querySelector(".card.changed")'), 'reopened project');
+    assert.ok(isDeepStrictEqual(await reopened.evaluate(model), original), 'editable data changed after reopen');
+    await checkDiagram(reopened.evaluate, '#author-graph', model);
+  }));

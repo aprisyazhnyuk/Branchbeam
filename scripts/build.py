@@ -67,7 +67,7 @@ def build_html() -> str:
     favicon = base64.b64encode((WEB / "favicon.svg").read_bytes()).decode("ascii")
     license_text = "\n\n".join(
         (ROOT / name).read_text(encoding="utf-8").strip()
-        for name in ("NOTICE", "LICENSE", "LICENSE-SQL-ATLAS.txt")
+        for name in ("NOTICE", "LICENSE")
     )
     example_files = [
         {"name": name, "text": (ROOT / "examples" / name).read_text(encoding="utf-8")}

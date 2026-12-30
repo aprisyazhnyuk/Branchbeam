@@ -83,6 +83,7 @@
         $('add-object').disabled = disabled || guided;
         $('import-button').disabled = disabled || guided;
         $('start-project').disabled = disabled;
+        $('welcome-open').disabled = disabled;
         $('load-example').disabled = disabled;
         $('preview-button').hidden = !scope || guided;
         $('preview-button').disabled = disabled || !state.summary.trim();
@@ -162,18 +163,18 @@
     }
 
     function selectLink(index, event) {
-        const clicked = event.type === 'click' && event.detail;
+        const canvasClick = event.type === 'click' && event.detail && $('author-graph').contains(event.currentTarget);
         inspection = { type: 'link', id: linkKey(current.links[index]) };
         markGraph();
         renderInspector();
-        if (!clicked) $('close-inspector').focus({ preventScroll: true });
+        if (!canvasClick) $('close-inspector').focus({ preventScroll: true });
     }
 
     function startTrace(id) {
         inspection = { type: 'node', id };
         act(() => commit({ ...state, changedId: id }), {
             fit: guideIndex !== null && $('author-graph').clientWidth <= 600,
-            after: () => $('change-summary')?.focus({ preventScroll: true }),
+            after: () => $('change-summary')?.focus(),
         });
     }
 
@@ -183,6 +184,7 @@
         const link = inspection?.type === 'link' && current.links.find(item => linkKey(item) === inspection.id);
         panel.hidden = !node && !link;
         details.replaceChildren();
+        panel.scrollTop = 0;
         if (panel.hidden) {
             inspection = null;
             return;
@@ -235,11 +237,20 @@
             if (actions.childElementCount) details.append(actions);
             const connections = element('div', 'inspection-section connection-groups');
             for (const [end, other, label] of [['target', 'source', 'Upstream'], ['source', 'target', 'Downstream']]) {
-                const links = current.links.filter(item => item[end] === node.id);
-                if (!links.length) continue;
                 const section = element('details', '');
-                section.append(element('summary', '', label + ' (' + links.length + ')'));
-                for (const item of links) section.append(action(labels.get(item[other]), () => selectObject(item[other], true)));
+                for (const [index, item] of current.links.entries()) {
+                    if (item[end] !== node.id) continue;
+                    const neighbor = item[other];
+                    const name = action(labels.get(neighbor), () => selectObject(neighbor, true), 'connection-name');
+                    const origin = element('span', 'origin ' + item.origin, origins[item.origin]);
+                    const inspect = action('View link', event => selectLink(index, event), 'connection-link');
+                    inspect.setAttribute('aria-label', `View link from ${labels.get(item.source)} to ${labels.get(item.target)}`);
+                    const row = element('div', 'connection');
+                    row.append(name, origin, inspect, element('p', 'summary', item.evidence));
+                    section.append(row);
+                }
+                if (!section.childElementCount) continue;
+                section.prepend(element('summary', '', label + ' (' + section.childElementCount + ')'));
                 connections.append(section);
             }
             if (connections.childElementCount) details.append(connections);
@@ -303,8 +314,8 @@
     function note(message, failed = false, dialog = null) {
         const status = dialog?.querySelector('.error') || $('message');
         status.textContent = message;
-        status.hidden = !message;
-        if (!dialog) status.classList.toggle('error', failed);
+        if (dialog) status.hidden = !message;
+        else status.classList.toggle('error', failed);
     }
 
     async function act(operation, { dialog = null, message = '', fit = false, after } = {}) {
@@ -395,8 +406,8 @@
         const body = element('article', 'panel');
         body.id = 'review-content';
         const footer = element('footer', 'muted small');
-        const credits = element('a', '', 'SQL Atlas by Anton Prisiazhniuk');
-        credits.href = 'https://github.com/aprisyazhnyuk/sql-atlas';
+        const credits = element('a', '', 'Branchbeam by Anton Prisiazhniuk');
+        credits.href = 'https://github.com/aprisyazhnyuk/Branchbeam';
         const license = element('details', '');
         license.append(element('summary', '', 'License'), $('project-license').cloneNode(true));
         footer.append(credits, license);
@@ -447,10 +458,13 @@
         picker.close();
         show($('import-dialog'));
     });
-    $('picker-open').addEventListener('click', () => {
-        picker.close();
-        $('project-file').click();
-    });
+    const projectFile = $('project-file');
+    for (const id of ['welcome-open', 'picker-open', 'open-project']) {
+        $(id).addEventListener('click', () => {
+            if (picker.open) picker.close();
+            projectFile.click();
+        });
+    }
     $('add-link').addEventListener('click', () => {
         restoreAddMenuFocus();
         openLink();
@@ -475,17 +489,19 @@
             addMenu.focus();
         } else resetInspection();
     });
-    $('open-project').addEventListener('click', () => $('project-file').click());
-    $('project-file').addEventListener('change', () => act(async () => {
-        const file = $('project-file').files[0];
-        $('project-file').value = '';
+    projectFile.addEventListener('change', () => {
+        const file = projectFile.files[0];
+        projectFile.value = '';
         if (!file) return;
-        const project = JSON.parse(await file.text());
-        loadReview(project?.line_up);
-        syncProject(await adapter.request('/api/open', { project }));
-        guideIndex = null;
-        inspection = null;
-    }, { message: 'Project opened.', fit: true }));
+        act(async () => {
+            note('Opening project…');
+            const project = JSON.parse(await file.text());
+            loadReview(project?.line_up);
+            syncProject(await adapter.request('/api/open', { project }));
+            guideIndex = null;
+            inspection = null;
+        }, { message: 'Project opened.', fit: true });
+    });
     $('save-project').addEventListener('click', () => act(async () => {
         await commit(state);
         const project = await adapter.request('/api/export');

@@ -30,9 +30,11 @@
                 apply();
                 return;
             }
-            const bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
             const focused = ids?.map(id => positions.get(id)).filter(Boolean);
-            for (const point of focused?.length ? focused : positions.values()) {
+            const bounds = focused?.length
+                ? { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+                : layout.bounds;
+            for (const point of focused || []) {
                 bounds.left = Math.min(bounds.left, point.x);
                 bounds.right = Math.max(bounds.right, point.x + layout.cardWidth);
                 bounds.top = Math.min(bounds.top, point.y);
@@ -86,7 +88,7 @@
                 event.preventDefault();
                 return;
             }
-            if (pinch || (!space && event.target.closest('[data-object-id], [data-link-index]'))) return;
+            if (pinch || (!space && event.target.closest('[data-object-id], [data-link-index], .edge-padding'))) return;
             drag = { id: event.pointerId, sx: event.clientX, sy: event.clientY, x, y, moved: false };
             host.focus({ preventScroll: true });
             host.setPointerCapture(event.pointerId);

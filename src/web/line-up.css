@@ -98,14 +98,15 @@ summary { cursor: pointer; }
 .graph svg { position: absolute; inset: 0; overflow: visible; }
 .dependency { color: var(--ink); }
 .dependency.subdued { color: var(--context); }
-g[data-link-index]:is(:hover, :focus-visible, [aria-pressed="true"]) { color: var(--ink); }
+g[data-link-index]:is(:hover, .near, :focus-visible, [aria-pressed="true"]) { color: var(--ink); }
 .edge, .edge-stem { fill: none; stroke: currentColor; stroke-width: 2.25; }
 .manual .edge { stroke-dasharray: 6 4; }
 .gap .edge { stroke-dasharray: .5 4.5; stroke-linecap: round; }
 .arrow { fill: currentColor; }
 .edge-casing, .edge-separator { fill: none; stroke: none; pointer-events: none; }
-.edge-hit { fill: none; stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
-g[data-link-index]:hover :is(.edge, .edge-stem) { stroke-width: 3; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 4; pointer-events: stroke; cursor: pointer; }
+.edge-padding { stroke-width: 18px; vector-effect: non-scaling-stroke; }
+g[data-link-index]:is(:hover, .near) :is(.edge, .edge-stem) { stroke-width: 3; }
 g[data-link-index]:is([aria-pressed="true"], :focus-visible) :is(.edge, .edge-stem) { stroke-width: 3.5; }
 g[data-link-index][aria-pressed="true"] .edge-casing { stroke: var(--changed); stroke-width: 8; }
 g[data-link-index]:focus-visible { outline: none; }
@@ -175,11 +176,16 @@ g[data-link-index]:focus-visible .edge-separator { stroke: var(--panel); stroke-
 .trace-status button { font-size: .8rem; border-color: var(--line); }
 #inspect-trace { background: var(--hover); max-width: min(200px, 52vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #inspect-trace:hover:enabled { border-color: var(--ink); }
-.editor .empty { position: absolute; top: 50%; left: 50%; width: min(520px, calc(100% - 32px)); transform: translate(-50%, -50%);
+.landing .canvas-frame { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto 1fr;
+    justify-items: center; overflow: auto; }
+.editor .empty { grid-row: 2; width: min(540px, calc(100% - 32px));
     padding: clamp(24px, 5vw, 44px) 16px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--panel); }
 .editor .empty h1 { font-size: clamp(1.65rem, 6vw, 2.15rem); margin-bottom: 9px; }
 .editor .empty .actions { justify-content: center; margin-top: 23px; }
 .editor .notice { position: absolute; z-index: 2; bottom: 62px; left: 16px; max-width: min(520px, calc(100% - 32px)); max-height: 35%; overflow: auto; }
+.editor .notice:empty { border: 0; padding: 0; }
+.landing .notice { position: static; grid-row: 3; align-self: start; margin-top: var(--space-3);
+    max-height: none; overflow-wrap: anywhere; }
 .zoom-bar { position: absolute; z-index: 1; bottom: 16px; left: 16px; display: flex; align-items: center; border: 1px solid var(--control-line); border-radius: var(--radius-card); background: var(--panel); }
 .zoom-bar:has(details[open]) { z-index: 3; }
 .zoom-bar > button { border: 0; border-radius: var(--radius-control); }
@@ -205,7 +211,14 @@ g[data-link-index]:focus-visible .edge-separator { stroke: var(--panel); stroke-
 .inspector .actions button { font-size: .83rem; }
 .connection-groups { display: grid; gap: 4px; }
 .connection-groups summary { width: fit-content; font-size: .83rem; font-weight: 600; }
-.connection-groups button { display: block; text-align: left; font-size: .8rem; padding: 5px 6px; border: 0; text-decoration: underline; text-underline-offset: .16em; overflow-wrap: anywhere; max-width: 100%; }
+.connection { display: flex; flex-wrap: wrap; align-items: center;
+    column-gap: var(--space-2); padding-block: var(--space-2); font-size: .85rem; }
+.connection + .connection { border-top: 1px solid var(--line); }
+.connection button { padding: 4px 0; border: 0; text-decoration: underline; text-underline-offset: .16em; }
+.connection-name { max-width: 100%; text-align: left; overflow-wrap: anywhere; font-weight: 600; }
+.connection-link { margin-left: auto; color: var(--muted); font-size: .8rem; }
+.connection .origin { margin: 0; }
+.connection .summary { flex-basis: 100%; min-width: 0; margin-top: 4px; }
 #about-dialog :is(p, details, .actions) { margin-top: 10px; }
 .type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-block: var(--space-4); }
 .type-options button { display: flex; align-items: flex-start; gap: var(--space-2); min-height: 66px; padding: 10px; text-align: left; font-size: .9rem; }
@@ -251,6 +264,9 @@ label .small { font-weight: 400; }
     .type-options { grid-template-columns: minmax(0, 1fr); }
     .type-options button { min-height: 50px; }
     input, textarea, select { font-size: 1rem; }
+}
+@media (max-width: 560px) {
+    .editor .empty .actions { flex-direction: column; align-items: stretch; }
 }
 @media (pointer: coarse) {
     .icon-button, .labeled-icon, #add-menu-toggle, .trace-status button, .zoom-bar summary {

@@ -1,4 +1,4 @@
-SQL Atlas — third-party components
+Branchbeam — third-party components
 
 Pyodide 0.29.0 (MPL-2.0), unmodified runtime.
 Source: https://github.com/pyodide/pyodide/tree/0.29.0

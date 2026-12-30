@@ -61,6 +61,118 @@
 
     const cardWidth = 180, cardHeight = 66, rowSpacing = 110;
 
+    // allow for the 5-unit half-width of the focus stroke, 8 units of space and a rounding margin
+    const clearance = 14;
+    const columnSpacing = 240;
+    const stemOffset = 3 + 11 + 5; // card gap, arrowhead and solid join
+
+    function curveCrossesCard(x, y, stem, endY, card) {
+        // both coordinates of the original cubic are monotone, so each subarc fits its endpoint box
+        function crosses(start, left, firstY, end, right, lastY) {
+            if (right < card.x - clearance || left > card.x + cardWidth + clearance ||
+                Math.max(firstY, lastY) < card.y - clearance ||
+                Math.min(firstY, lastY) > card.y + cardHeight + clearance) return false;
+            if (right - left < .25) return true;
+            const t = (start + end) / 2;
+            const midX = x + (stem - x) * t * (1.5 - 1.5 * t + t * t);
+            const midY = y + (endY - y) * t * t * (3 - 2 * t);
+            return crosses(start, left, firstY, t, midX, midY) ||
+                crosses(t, midX, midY, end, right, lastY);
+        }
+        return crosses(0, x, y, 1, stem, endY);
+    }
+
+    function routeDependency(source, target, output, input, columns) {
+        const x = source.x + cardWidth, y = source.y + output;
+        const stem = target.x - stemOffset, endY = target.y + input;
+        const start = `M ${x} ${y}`;
+        const forward = stem > x;
+        let blocked = false, bottom = 0;
+        for (let level = source.level; level <= target.level; level++) {
+            const cards = columns[level];
+            if (level > source.level && level < target.level)
+                bottom = Math.max(bottom, cards.at(-1).y + cardHeight);
+            if (!blocked) blocked = cards.some(card => card !== source && card !== target &&
+                curveCrossesCard(x, y, stem, endY, card));
+        }
+        if (forward && !blocked) {
+            const mid = (x + stem) / 2;
+            return { d: `${start} C ${mid} ${y} ${mid} ${endY} ${stem} ${endY}`, stem, endY };
+        }
+
+        if (forward && target.x - source.x === columnSpacing) {
+            const mid = (x + stem) / 2;
+            return { d: `${start} H ${x + clearance} C ${mid} ${y} ${mid} ${endY} ${stem} ${endY}`, stem, endY };
+        }
+
+        // sweep across empty space below a shorter column before turning into the target
+        const turn = bottom + clearance + 8;
+        if (forward && y > turn && endY < turn - 16)
+            return { start, x, y, stem, endY, turn };
+
+        // row gaps run uninterrupted across the grid, even for cycles and self links
+        const row = forward ? Math.min(source.y, target.y) : Math.max(source.y, target.y);
+        const gap = row + (rowSpacing + cardHeight) / 2;
+        return { start, x, y, stem, endY, gap, forward };
+    }
+
+    function sweepPath({ start, x, y, entry, turn, stem, endY }) {
+        const mid = (x + entry) / 2;
+        return `${start} H ${x + clearance} C ${mid} ${y} ${entry} ${(turn + y) / 2} ${entry} ${turn}` +
+            ` V ${endY + 8} Q ${entry} ${endY} ${entry + 8} ${endY} H ${stem}`;
+    }
+
+    function distribute(items, span, step, place) {
+        const spacing = Math.min(step, span / Math.max(1, items.length - 1));
+        items.forEach((item, index) => place(item, (index - (items.length - 1) / 2) * spacing));
+    }
+
+    function routeBends(routes, bounds) {
+        const gutters = new Map(), lanes = new Map();
+        function addTurn(x, route, key) {
+            if (!gutters.has(x)) gutters.set(x, []);
+            gutters.get(x).push({ route, key });
+        }
+        for (const route of routes) {
+            if (route.d) continue;
+            addTurn(route.stem + stemOffset - (columnSpacing - cardWidth), route, 'entry');
+            if (route.turn !== undefined) continue;
+            addTurn(route.x, route, 'exit');
+            if (!lanes.has(route.gap)) lanes.set(route.gap, []);
+            lanes.get(route.gap).push(route);
+        }
+
+        // share the gutter between incoming and outgoing links, including links in different rows
+        for (const [x, turns] of gutters) {
+            turns.sort((a, b) => a.route.y - b.route.y || a.route.endY - b.route.endY);
+            distribute(turns, 16, 14, ({ route, key }, offset) => {
+                route[key] = x + 25 + offset;
+            });
+        }
+        for (const route of routes) {
+            if (route.turn !== undefined) route.d = sweepPath(route);
+        }
+        for (const [gap, group] of lanes) {
+            group.sort((a, b) => a.y - b.y || a.endY - b.endY);
+            distribute(group, 14, 10, (route, offset) => {
+                const lane = gap + offset;
+                route.d = lanePath(route, lane);
+                bounds.left = Math.min(bounds.left, route.entry - 5);
+                bounds.right = Math.max(bounds.right, route.exit + 5);
+                bounds.bottom = Math.max(bounds.bottom, lane + 5);
+            });
+        }
+    }
+
+    function lanePath({ start, stem, endY, y, exit, entry, forward }, lane) {
+        const from = Math.sign(lane - y), to = Math.sign(endY - lane);
+        const direction = forward ? 1 : -1;
+        return `${start} H ${exit - 8} Q ${exit} ${y} ${exit} ${y + from * 8}` +
+            ` V ${lane - from * 8} Q ${exit} ${lane} ${exit + direction * 8} ${lane}` +
+            ` H ${entry - direction * 8} Q ${entry} ${lane} ${entry} ${lane + to * 8}` +
+            ` V ${endY - to * 6} Q ${entry} ${endY} ${entry + 6} ${endY} H ${stem}`;
+    }
+
     function layoutGraph(graph, previous = new Map()) {
         const byId = new Map(graph.nodes.map((node, index) => [node.id, { ...node, index }]));
         const before = new Map(graph.nodes.map(node => [node.id, []]));
@@ -128,16 +240,39 @@
         for (const column of [...columns].reverse()) order(column, forward);
 
         const positions = new Map();
+        const left = graph.links.some(link => levels.get(link.target) === 0) ? 52 : 28;
         let width = 0, height = 0;
         for (const [level, column] of columns.entries()) {
             for (const id of column) {
-                const x = 28 + level * 240, y = 28 + rows.get(id) * rowSpacing;
-                positions.set(id, { x, y });
+                const x = left + level * columnSpacing, y = 28 + rows.get(id) * rowSpacing;
+                positions.set(id, { x, y, level });
                 width = Math.max(width, x + cardWidth + 32);
                 height = Math.max(height, y + cardHeight + 44);
             }
         }
-        return { positions, width, height, cardWidth, cardHeight };
+
+        function ports(endpoint, other) {
+            const groups = new Map();
+            for (const link of graph.links) {
+                if (!groups.has(link[endpoint])) groups.set(link[endpoint], []);
+                groups.get(link[endpoint]).push(link);
+            }
+            const offsets = new Map();
+            for (const group of groups.values()) {
+                group.sort((a, b) => positions.get(a[other]).y - positions.get(b[other]).y);
+                distribute(group, 36, 10, (link, offset) => offsets.set(link, cardHeight / 2 + offset));
+            }
+            return offsets;
+        }
+        const outputs = ports('source', 'target'), inputs = ports('target', 'source');
+        const cards = columns.map(column => column.map(id => positions.get(id)));
+        const routes = graph.links.map(link => routeDependency(positions.get(link.source),
+            positions.get(link.target), outputs.get(link), inputs.get(link), cards));
+        const bounds = { left, top: 28, right: width - 32, bottom: height - 44 };
+        routeBends(routes, bounds);
+        width = Math.max(width, bounds.right + 8);
+        height = Math.max(height, bounds.bottom + 8);
+        return { positions, width, height, cardWidth, cardHeight, routes, bounds };
     }
 
     function graphCardNames(nodes) {
@@ -196,36 +331,13 @@
         const svg = document.createElementNS(namespace, 'svg');
         svg.setAttribute('width', width);
         svg.setAttribute('height', height);
-        if (!onLink) svg.setAttribute('aria-hidden', 'true');
-        function ports(endpoint, other) {
-            const groups = new Map();
-            for (const link of graph.links) {
-                if (!groups.has(link[endpoint])) groups.set(link[endpoint], []);
-                groups.get(link[endpoint]).push(link);
-            }
-            const offsets = new Map();
-            for (const group of groups.values()) {
-                group.sort((a, b) => positions.get(a[other]).y - positions.get(b[other]).y);
-                const space = Math.min(10, 36 / Math.max(1, group.length - 1));
-                group.forEach((link, index) =>
-                    offsets.set(link, cardHeight / 2 + (index - (group.length - 1) / 2) * space));
-            }
-            return offsets;
-        }
-        const outputs = ports('source', 'target'), inputs = ports('target', 'source');
+        const padding = document.createElementNS(namespace, 'g');
+        if (onLink) svg.append(padding);
+        else svg.setAttribute('aria-hidden', 'true');
         for (const [index, link] of graph.links.entries()) {
-            const source = positions.get(link.source), target = positions.get(link.target);
             const group = document.createElementNS(namespace, 'g');
-            const x = source.x + cardWidth, y = source.y + outputs.get(link);
-            const tip = target.x - 3, endY = target.y + inputs.get(link);
-            const base = tip - 11, stem = base - 5;
-            const bend = Math.max(18, (stem - x) / 2);
-            const gutter = Math.max(source.y, target.y) + cardHeight + 19;
-            const route = stem > x
-                ? ['M', x, y, 'C', x + bend, y, stem - bend, endY, stem, endY]
-                : ['M', x, y, 'C', x + 25, y, x + 25, gutter, x, gutter,
-                    'L', stem, gutter, 'Q', stem - 15, gutter, stem - 15, endY, 'L', stem, endY];
-            const d = route.join(' ');
+            const { d, stem, endY } = layout.routes[index];
+            const base = stem + 5, tip = base + 11;
             const shaft = d + ' H ' + base;
             const head = ['M', base, endY - 4, 'L', tip, endY, 'L', base, endY + 4, 'Z'].join(' ');
             group.classList.add('dependency', link.origin);
@@ -233,13 +345,19 @@
             group.append(graphPath('edge', d), graphPath('edge-stem', `M ${stem - .4} ${endY} H ${base + .25}`),
                 graphPath('arrow', head));
             if (onLink) {
-                const hit = graphPath('edge-hit', d + ' H ' + tip);
+                // put wide pointer targets behind every centerline so adjacent links cannot steal clicks
+                const hitPath = d + ' H ' + tip;
+                const outer = graphPath('edge-hit edge-padding', hitPath);
+                outer.addEventListener('pointerenter', () => group.classList.add('near'));
+                outer.addEventListener('pointerleave', () => group.classList.remove('near'));
+                outer.addEventListener('click', event => onLink(index, event));
+                padding.append(outer);
                 const title = nodeById.get(link.source).label + ' → ' + nodeById.get(link.target).label;
                 group.dataset.linkIndex = index;
                 group.setAttribute('role', 'button');
                 group.setAttribute('tabindex', '0');
                 group.setAttribute('aria-label', title + ' · ' + origins[link.origin]);
-                group.append(hit);
+                group.append(graphPath('edge-hit', hitPath));
                 group.addEventListener('click', event => onLink(index, event));
                 group.addEventListener('keydown', event => {
                     if (event.key !== 'Enter' && event.key !== ' ') return;

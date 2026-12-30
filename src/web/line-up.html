@@ -65,10 +65,11 @@
           <p>Import T-SQL or add an object to begin</p>
           <div class="actions">
             <button type="button" id="start-project" class="primary" disabled>New project</button>
+            <button type="button" id="welcome-open" disabled>Open project</button>
             <button type="button" id="load-example" disabled>Load Echo Base example</button>
           </div>
         </section>
-        <p id="message" class="notice" role="status" hidden></p>
+        <p id="message" class="notice" role="status"></p>
         <div class="zoom-bar" aria-label="Map zoom">
           <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
           <details id="zoom-menu" class="menu">
@@ -100,7 +101,8 @@
   </aside>
   <dialog id="about-dialog" aria-labelledby="about-title">
     <h2 id="about-title">About Branchbeam</h2>
-    <p>Built on <a href="https://github.com/aprisyazhnyuk/sql-atlas">SQL Atlas by Anton Prisiazhniuk</a>.</p>
+    <p>Branchbeam uses <a href="https://github.com/tobymao/sqlglot">SQLGlot</a> to parse SQL locally.
+      <a href="https://pyodide.org/">Pyodide</a> runs <a href="https://github.com/python/cpython">CPython</a> in your browser.</p>
     <p><a href="https://github.com/aprisyazhnyuk/Branchbeam">Source and contributions</a></p>
     <p class="muted small">The Echo Base walkthrough is an independent fictional example. Branchbeam is unaffiliated with Lucasfilm or Disney.</p>
     <details><summary>License and notices</summary><pre id="project-license"><!-- ATLAS_LICENSE --></pre><pre><!-- ATLAS_NOTICES --></pre></details>
